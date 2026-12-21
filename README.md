@@ -4,9 +4,9 @@ Break a block or defeat a mob and its texture is taken away. Draw it yourself to
 
 For Minecraft Java **26.4 / 26.4.1**, **Fabric**, **Java 25**.
 
-> **Status: first release, not yet compiled against Minecraft or played.** The game rules are tested
-> (`src/test`). The Minecraft-facing code was written against the public 26.4 sources of Fabric API and
-> NeoForge. Expect that the first build may report a few errors.
+> **Status: early release.** It builds, and an automated test in a real singleplayer client passes:
+> breaking stone locks it, the editor opens, and the finished drawing shows on stone blocks and pigs.
+> Not yet tested: a dedicated server, two players together, hardcore/party mode in game, other mobs, and Sound Mimic.
 
 ## Build the JAR
 
