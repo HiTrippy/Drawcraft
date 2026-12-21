@@ -51,5 +51,7 @@ fabricApi {
         createSourceSet = true
         modId = "drawcraft-test"
         enableGameTests = false
+        // The dedicated server test needs the Minecraft EULA; pass -PacceptEula only if you accept it.
+        eula = providers.gradleProperty('acceptEula').isPresent()
     }
 }

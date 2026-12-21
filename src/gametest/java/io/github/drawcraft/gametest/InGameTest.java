@@ -7,6 +7,9 @@ import io.github.drawcraft.core.Tex;
 import io.github.drawcraft.network.Wire;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerConnection;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -16,91 +19,107 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Properties;
 import java.util.function.BooleanSupplier;
 
-/** Plays through one block and one mob challenge in a real client and checks the screen. */
+/** Plays a block and a mob challenge in a real client, in singleplayer and on a dedicated server. */
 public class InGameTest implements FabricClientGameTest {
     private static final Logger LOG = LoggerFactory.getLogger("drawcraft-test");
     private static final int MAGENTA = 0xFFFF00FF, CYAN = 0xFF00FFFF;
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        LOG.info("--- singleplayer ---");
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
-            world.getServer().runCommand("gamemode survival @a");
-            world.getServer().runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 10");
-            world.getServer().runCommand("execute at @p run fill ~-4 ~ ~4 ~4 ~4 ~4 minecraft:stone");
-            world.getServer().runCommand("execute at @p run setblock ~2 ~ ~ minecraft:stone");
-            context.waitTicks(20);
+            play(context, world.getServer());
+        }
 
-            // Breaking stone locks it and opens the editor.
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().get(0);
-                player.gameMode.destroyBlock(player.blockPosition().offset(2, 0, 0));
-            });
-            await(context, "stone locked", () -> ClientState.locked.contains("block/stone"));
-            context.waitForScreen(EditorScreen.class);
-            await(context, "challenge received", () -> ClientState.challenges.containsKey("block/stone"));
-            context.waitTicks(5);
-            context.takeScreenshot("1-editor");
-
-            // A real click on the middle of the canvas must paint a pixel.
-            double[] at = context.computeOnClient(client -> {
-                int width = client.getWindow().getGuiScaledWidth(), height = client.getWindow().getGuiScaledHeight();
-                int areaWidth = width - Math.clamp(width / 4, 80, 140) - 6 - 56 - 8;
-                int cell = Math.max(1, Math.min(areaWidth / 16, (height - 72) / 16));
-                double scale = (double) client.getWindow().getScreenWidth() / width;
-                return new double[] {(56 + areaWidth / 2.0) * scale, (42 + 8.5 * cell) * scale};
-            });
-            context.getInput().setCursorPos(at[0], at[1]);
-            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-            await(context, "click paints a pixel", () -> {
-                int[] draft = ClientState.drafts.get("block/stone");
-                if (draft != null) for (int p : draft) if (p != 0) return true;
-                return false;
-            });
-
-            context.setScreen(() -> null);
-            context.waitTicks(10);
-            int[] locked = count(context.takeScreenshot("2-stone-locked"));
-            LOG.info("locked stone: bright={} magenta={}", locked[2], locked[0]);
-            check(locked[2] > 2000, "locked stone should look like a white checkerboard");
-
-            submit(context, "block/stone", MAGENTA);
-            context.waitTicks(20);
-            context.setScreen(() -> null);
-            context.waitTicks(10);
-            int[] drawn = count(context.takeScreenshot("3-stone-drawn"));
-            LOG.info("drawn stone: bright={} magenta={}", drawn[2], drawn[0]);
-            check(drawn[0] > 500, "the drawing should be visible on stone blocks");
-
-            // Same for a mob.
-            world.getServer().runCommand("execute at @p run summon minecraft:pig ~ ~ ~2 {NoAI:1b,Silent:1b}");
-            context.waitTicks(10);
-            world.getServer().runCommand("damage @e[type=minecraft:pig,limit=1] 1000 minecraft:player_attack by @p");
-            await(context, "pig locked", () -> ClientState.locked.stream().anyMatch(t -> t.startsWith("entity/pig/")));
-            String pig = context.computeOnClient(client -> ClientState.locked.iterator().next());
-            LOG.info("pig texture: {}", pig);
-            context.setScreen(() -> null);
-            context.waitTicks(5);
-            context.setScreen(EditorScreen::new);
-            await(context, "pig challenge received", () -> ClientState.challenges.containsKey(pig));
-            context.waitTicks(5);
-            context.takeScreenshot("4-pig-editor");
-            submit(context, pig, CYAN);
-            context.setScreen(() -> null);
-            world.getServer().runCommand("execute at @p run summon minecraft:pig ~ ~ ~2 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}");
-            context.waitTicks(30);
-            int[] mob = count(context.takeScreenshot("5-pig-drawn"));
-            LOG.info("drawn pig: cyan={}", mob[1]);
-            check(mob[1] > 100, "the drawing should be visible on the pig");
-
-            context.setScreen(EditorScreen::new);
-            context.waitTicks(5);
-            context.takeScreenshot("6-nothing-left");
-            context.setScreen(() -> null);
+        // The same again over a real network connection to a dedicated server.
+        LOG.info("--- dedicated server ---");
+        Properties properties = new Properties();
+        properties.setProperty("level-type", "minecraft:flat");
+        try (TestDedicatedServerContext server = context.worldBuilder().createServer(properties);
+             TestDedicatedServerConnection connection = server.connect()) {
+            connection.waitForChunksRender();
+            play(context, server);
         }
         LOG.info("DrawCraft in-game test passed");
+    }
+
+    private static void play(ClientGameTestContext context, TestServerContext server) {
+        server.runCommand("gamemode survival @a");
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 10");
+        server.runCommand("execute at @p run fill ~-4 ~ ~4 ~4 ~4 ~4 minecraft:stone");
+        server.runCommand("execute at @p run setblock ~2 ~ ~ minecraft:stone");
+        context.waitTicks(20);
+
+        // Breaking stone locks it and opens the editor.
+        server.runOnServer(minecraft -> {
+            ServerPlayer player = minecraft.getPlayerList().getPlayers().get(0);
+            player.gameMode.destroyBlock(player.blockPosition().offset(2, 0, 0));
+        });
+        await(context, "stone locked", () -> ClientState.locked.contains("block/stone"));
+        context.waitForScreen(EditorScreen.class);
+        await(context, "challenge received", () -> ClientState.challenges.containsKey("block/stone"));
+        context.waitTicks(5);
+        context.takeScreenshot("1-editor");
+
+        // A real click on the middle of the canvas must paint a pixel.
+        double[] at = context.computeOnClient(client -> {
+            int width = client.getWindow().getGuiScaledWidth(), height = client.getWindow().getGuiScaledHeight();
+            int areaWidth = width - Math.clamp(width / 4, 80, 140) - 6 - 56 - 8;
+            int cell = Math.max(1, Math.min(areaWidth / 16, (height - 72) / 16));
+            double scale = (double) client.getWindow().getScreenWidth() / width;
+            return new double[] {(56 + areaWidth / 2.0) * scale, (42 + 8.5 * cell) * scale};
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        await(context, "click paints a pixel", () -> {
+            int[] draft = ClientState.drafts.get("block/stone");
+            if (draft != null) for (int p : draft) if (p != 0) return true;
+            return false;
+        });
+
+        context.setScreen(() -> null);
+        context.waitTicks(10);
+        int[] locked = count(context.takeScreenshot("2-stone-locked"));
+        LOG.info("locked stone: bright={} magenta={}", locked[2], locked[0]);
+        check(locked[2] > 2000, "locked stone should look like a white checkerboard");
+
+        submit(context, "block/stone", MAGENTA);
+        context.waitTicks(20);
+        context.setScreen(() -> null);
+        context.waitTicks(10);
+        int[] drawn = count(context.takeScreenshot("3-stone-drawn"));
+        LOG.info("drawn stone: bright={} magenta={}", drawn[2], drawn[0]);
+        check(drawn[0] > 500, "the drawing should be visible on stone blocks");
+
+        // Same for a mob.
+        server.runCommand("execute at @p run summon minecraft:pig ~ ~ ~2 {NoAI:1b,Silent:1b}");
+        context.waitTicks(10);
+        server.runCommand("damage @e[type=minecraft:pig,limit=1] 1000 minecraft:player_attack by @p");
+        await(context, "pig locked", () -> ClientState.locked.stream().anyMatch(t -> t.startsWith("entity/pig/")));
+        String pig = context.computeOnClient(client -> ClientState.locked.iterator().next());
+        LOG.info("pig texture: {}", pig);
+        context.setScreen(() -> null);
+        context.waitTicks(5);
+        context.setScreen(EditorScreen::new);
+        await(context, "pig challenge received", () -> ClientState.challenges.containsKey(pig));
+        context.waitTicks(5);
+        context.takeScreenshot("4-pig-editor");
+        submit(context, pig, CYAN);
+        context.setScreen(() -> null);
+        server.runCommand("execute at @p run summon minecraft:pig ~ ~ ~2 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}");
+        context.waitTicks(30);
+        int[] mob = count(context.takeScreenshot("5-pig-drawn"));
+        LOG.info("drawn pig: cyan={}", mob[1]);
+        check(mob[1] > 100, "the drawing should be visible on the pig");
+
+        context.setScreen(EditorScreen::new);
+        context.waitTicks(5);
+        context.takeScreenshot("6-nothing-left");
+        context.setScreen(() -> null);
     }
 
     /** Submits the reference with every fourth opaque pixel recoloured: 75% accurate, so it passes. */

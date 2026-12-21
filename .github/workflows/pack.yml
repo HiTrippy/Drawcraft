@@ -18,9 +18,11 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
       - run: echo "API=$(python3 pack/make_pack.py resolve)" >> "$GITHUB_ENV"
       - name: In-game test on 26.4
-        run: chmod +x ./gradlew && xvfb-run -a ./gradlew runClientGametest -Pminecraft_version=26.4 -Pfabric_api_version="$API" --stacktrace
+        run: chmod +x ./gradlew && xvfb-run -a ./gradlew runClientGametest -PacceptEula -Pminecraft_version=26.4 -Pfabric_api_version="$API" --stacktrace
       - run: ./gradlew build -Pminecraft_version=26.4 -Pfabric_api_version="$API"
       - run: python3 pack/make_pack.py build build/libs/drawcraft-1.0.0.jar
+      - name: Start a real dedicated server with server-mods.zip
+        run: bash pack/server_test.sh
       - uses: actions/upload-artifact@v7
         with:
           name: test-pack
