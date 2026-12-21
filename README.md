@@ -4,9 +4,9 @@ Break a block or defeat a mob and its texture is taken away. Draw it yourself to
 
 For Minecraft Java **26.4 / 26.4.1**, **Fabric**, **Java 25**.
 
-> **Status: early release.** It builds, and an automated test in a real singleplayer client passes:
-> breaking stone locks it, the editor opens, and the finished drawing shows on stone blocks and pigs.
-> Not yet tested: a dedicated server, two players together, hardcore/party mode in game, other mobs, and Sound Mimic.
+> **Status: early release.** Automated tests pass for a block and a pig challenge in singleplayer and on a
+> dedicated server, and a real Fabric 26.4 server starts with the mod.
+> Not yet tested: two players together, hardcore/party mode in game, other mobs, and Sound Mimic.
 
 ## Build the JAR
 
