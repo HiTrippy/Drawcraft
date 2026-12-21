@@ -98,7 +98,7 @@ public final class TextureReplacer {
     private static void uploadSprite(TextureAtlas atlas, Identifier id, Image image) {
         TextureAtlasSprite sprite = atlas.getSprite(id);
         if (!sprite.contents().name().equals(id)) return;
-        var texture = atlas.getTexture();
+        var texture = atlas.getTexture().textureView().texture();
         int width = sprite.contents().width(), height = sprite.contents().height();
         int padding = Math.max(0, Math.round(sprite.getU0() * texture.getWidth(0)) - sprite.getX());
         var encoder = RenderSystem.getDevice().createCommandEncoder();
