@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "drawcraft",
+  "version": "${version}",
+  "name": "DrawCraft",
+  "description": "Break a block or kill a mob and you have to draw its texture yourself.",
+  "authors": ["DrawCraft contributors"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["io.github.drawcraft.DrawCraft"],
+    "client": ["io.github.drawcraft.client.DrawCraftClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": ">=26.4 <26.5",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

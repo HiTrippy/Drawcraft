@@ -1,1 +1,132 @@
-# Drawcraft
+# DrawCraft
+
+Break a block or defeat a mob and its texture is taken away. Draw it yourself to get it back, and everyone sees your artwork.
+
+For Minecraft Java **26.4 / 26.4.1**, **Fabric**, **Java 25**.
+
+> **Status: first release, not yet compiled against Minecraft or played.** The game rules are tested
+> (`src/test`). The Minecraft-facing code was written against the public 26.4 sources of Fabric API and
+> NeoForge. Expect that the first build may report a few errors.
+
+## Build the JAR
+
+**With GitHub (nothing to install):** create a repository, upload the contents of this folder
+(including the hidden `.github` folder; if your browser skips it, use "Add file > Create new file",
+name it `.github/workflows/build.yml` and paste the contents). Open the **Actions** tab, wait for
+`build` to finish, and download `drawcraft-jar`. Use `drawcraft-1.0.0.jar`, not the `-sources` one.
+
+**On your computer:** install JDK 25, then in this folder run `./gradlew build`
+(Windows: `gradlew.bat build`). The JAR appears in `build/libs/`. The first build downloads Minecraft.
+
+If the build fails, copy the error lines into the chat where you got this and they can be fixed.
+
+## Install (every player)
+
+1. Install Fabric Loader 0.20.1 or newer for your Minecraft version (fabricmc.net/use).
+2. Put these in your `mods` folder: Fabric API, `drawcraft-1.0.0.jar`, and optionally Sound Mimic (Fabric).
+3. Launch the Fabric profile.
+
+**Singleplayer / Open to LAN** needs nothing else.
+
+## Dedicated server
+
+1. Install the Fabric server launcher (fabricmc.net/use/server) with Java 25 and run it once; accept the EULA.
+2. Put Fabric API, DrawCraft (and Sound Mimic) in the server's `mods` folder. Clients need the same mods.
+3. Start it. The server needs the original textures to judge drawings, and server jars do not include
+   them. DrawCraft downloads the official client jar from Mojang into `config/drawcraft/client.jar`.
+   No internet, or you prefer not to? Set `downloadVanillaAssets=false` and copy the matching
+   `versions/<version>/<version>.jar` from your own game folder to that path.
+4. The log should say `DrawCraft ready in NORMAL mode`.
+
+## How to play
+
+- Play in **Survival** (Creative does not trigger challenges).
+- Breaking a block for the first time locks its textures: they turn into a white checkerboard for you
+  and you cannot place that block. Killing a listed mob does the same to the mob.
+- The editor opens when no other screen is up. Press **J** to open it any time (rebind in Controls).
+- Pick a colour from the palette, or use **Picker** on the original or your canvas. **Fill** floods an area.
+  Right-drag erases, scroll zooms, arrow keys move the zoomed view, Ctrl+Z / Ctrl+Y undo and redo.
+- Press **Submit**. Pass and your drawing replaces the texture. Fail (with hints on) and pink dots mark wrong pixels.
+- **Gallery** shows everyone's drawings of textures you are no longer locked on. **Leaderboard** ranks
+  textures drawn, then accuracy, then speed (timed from when you first open a challenge).
+
+Textures are shared between blocks: drawing `dirt` also covers the underside of grass blocks. A grass
+block has four textures to draw, a log two.
+
+### Whose art is in the world?
+
+A texture looks the same for everyone who is not locked on it: the **best** drawing so far (or the newest,
+with `displayPolicy=latest`). Until you encounter it you see that drawing, or vanilla if nobody has drawn it.
+
+## Modes
+
+| Mode | Passing | Undo / hints | Challenges |
+|---|---|---|---|
+| normal | 70% of pixels, small colour tolerance | yes | each player's own |
+| hardcore | every pixel exact, mobs at full size | no, and no picking from the original | each player's own |
+| party | as normal | yes | one encounter locks it for everyone; each draws their own |
+
+## Configuration
+
+Server: `config/drawcraft.properties` (created on first start; restart after editing).
+
+| Key | Default | Meaning |
+|---|---|---|
+| mode | normal | normal, hardcore, party |
+| validation | auto | relaxed or strict |
+| accuracyThreshold | auto (70) | percent needed when relaxed |
+| colorTolerance | auto (10) | allowed difference per colour channel when relaxed |
+| hints, undo | auto | forced off in hardcore |
+| displayPolicy | best | best or latest |
+| mobCanvasMax | 32 | larger mob sheets are drawn at half size |
+| lockPlacement | true | block placing of undrawn blocks |
+| downloadVanillaAssets | true | dedicated server texture download |
+| mobs | nine common mobs | add ids such as `husk,wolf` |
+| ignoredBlocks | empty | e.g. `short_grass,tall_grass,dandelion` |
+
+Client: `config/drawcraft-client.properties`, `autoOpen=true|false`.
+
+Progress is saved in the world folder under `data/drawcraft/progress.dat`. Delete it to start over.
+
+## Alongside Sound Mimic
+
+Sound Mimic has no public source that could be found, so this is designed to stay out of its way but is
+**untested with it**: DrawCraft uses no mixins, touches no sounds, starts a challenge only *after* a block
+actually breaks or a mob actually dies (so Sound Mimic's lock comes first), and never opens over another screen.
+Sound Mimic is listed for 26.4; if it will not load on 26.4.1, play on 26.4.
+
+## Limits
+
+- "Mob texture" means the flat skin sheet (usually 64x64, drawn at 32x32), not a picture of the mob.
+- Only the main adult skin of a mob (plus sheep wool) is replaced; baby, cold and warm variants,
+  eye glows and armour stay vanilla.
+- Animated textures (water, lava, fire) and blocks drawn as entities (chests, signs, beds) are skipped.
+- Inventory icons of flat items (saplings, doors) stay vanilla; cube block icons change.
+- Resource packs: challenges use the vanilla original. Your pack shows until a texture is locked or drawn.
+- Packs or shader mods that replace Minecraft's renderer may not show the changes.
+- A locked block cannot be placed by its owner, but other players and dispensers can place it.
+  Crafting with it is allowed.
+- A modified client could copy the reference image. Scoring is on the server, so it cannot fake a score
+  for a drawing it did not send.
+
+## Code layout
+
+| Folder (under `src/`) | Contents |
+|---|---|
+| client/.../gui | drawing editor |
+| client/.../render | texture replacement |
+| main/.../assets | original texture capture |
+| main/.../validation | pixel comparison |
+| main/.../block, mob | game events |
+| main/.../network | packets |
+| main/.../config | settings |
+| main/.../storage | save data |
+| main/.../core | game rules (no Minecraft code) |
+
+## First-play checklist
+
+1. Break stone: it turns into a checkerboard and the editor offers it.
+2. Submit a good copy: your drawing appears on every stone block, for a second player too.
+3. Kill a pig: same, for the pig.
+4. Press F3+T (reload resources): drawings come back within a moment.
+5. Leave the world and join another: textures are vanilla again.
