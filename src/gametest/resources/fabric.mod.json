@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "drawcraft-test",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-client-gametest": ["io.github.drawcraft.gametest.InGameTest"]
+  }
+}

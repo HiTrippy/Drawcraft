@@ -44,3 +44,12 @@ sourceSets {
 }
 tasks.named('check') { dependsOn 'coreTest' }
 tasks.named('test') { enabled = false }
+
+// `gradlew runClientGametest` starts a real client and plays through a block and a mob challenge.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "drawcraft-test"
+        enableGameTests = false
+    }
+}
