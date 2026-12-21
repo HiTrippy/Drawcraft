@@ -42,11 +42,13 @@ If the build fails, copy the error lines into the chat where you got this and th
 
 - Play in **Survival** (Creative does not trigger challenges).
 - Breaking a block for the first time locks its textures: they turn into a white checkerboard for you
-  and you cannot place that block. Killing a listed mob does the same to the mob.
+  and you cannot place that block. Mob challenges are **off by default**; an operator can turn them on with
+  `/drawcraft mobs on` (and off again, which frees any locked mob textures).
 - The editor opens when no other screen is up. Press **J** to open it any time (rebind in Controls).
 - Pick a colour from the palette, or use **Picker** on the original or your canvas. **Fill** floods an area.
   Right-drag erases, scroll zooms, arrow keys move the zoomed view, Ctrl+Z / Ctrl+Y undo and redo.
-- Press **Submit**. Pass and your drawing replaces the texture. Fail (with hints on) and pink dots mark wrong pixels.
+- Press **Submit**. **Any drawing is accepted** (just not a blank canvas), and it replaces the texture for everyone.
+  Want it harder? Set `validation=relaxed` or `strict` (see Configuration); then pink dots mark wrong pixels.
 - **Gallery** shows everyone's drawings of textures you are no longer locked on. **Leaderboard** ranks
   textures drawn, then accuracy, then speed (timed from when you first open a challenge).
 
@@ -73,14 +75,15 @@ Server: `config/drawcraft.properties` (created on first start; restart after edi
 | Key | Default | Meaning |
 |---|---|---|
 | mode | normal | normal, hardcore, party |
-| validation | auto | relaxed or strict |
+| validation | auto | any (default), relaxed or strict (hardcore is strict) |
 | accuracyThreshold | auto (70) | percent needed when relaxed |
 | colorTolerance | auto (10) | allowed difference per colour channel when relaxed |
 | hints, undo | auto | forced off in hardcore |
-| displayPolicy | best | best or latest |
+| displayPolicy | latest | latest or best (highest accuracy) |
 | mobCanvasMax | 32 | larger mob sheets are drawn at half size |
 | lockPlacement | true | block placing of undrawn blocks |
 | downloadVanillaAssets | true | dedicated server texture download |
+| mobChallenges | false | mob challenges on/off; change in game with `/drawcraft mobs on` or `off` (operators) |
 | mobs | nine common mobs | add ids such as `husk,wolf` |
 | ignoredBlocks | empty | e.g. `short_grass,tall_grass,dandelion` |
 

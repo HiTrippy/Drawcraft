@@ -19,12 +19,16 @@ public final class Settings {
 
     public Mode mode = Mode.NORMAL;
     public boolean strict;
+    /** Any non-empty drawing is accepted; no accuracy needed. */
+    public boolean any = true;
+    /** Mob challenges can be switched on and off in game with /drawcraft mobs. */
+    public volatile boolean mobChallenges;
     public double threshold = 70;
     public int tolerance = 10;
     public boolean hints = true;
     public boolean undo = true;
     public boolean referenceEyedropper = true;
-    public Display display = Display.BEST;
+    public Display display = Display.LATEST;
     public int mobCanvasMax = 32;
     public boolean lockPlacement = true;
     public boolean downloadVanillaAssets = true;
@@ -36,7 +40,8 @@ public final class Settings {
             # mode: normal | hardcore | party
             mode=normal
             # The next five follow the mode when set to "auto".
-            # validation: relaxed | strict (every pixel exactly right)
+            # validation: any (any drawing is accepted) | relaxed | strict (every pixel exactly right)
+            # auto = any, except hardcore which is strict
             validation=auto
             # percentage of pixels needed in relaxed mode (1-100)
             accuracyThreshold=auto
@@ -46,14 +51,16 @@ public final class Settings {
             hints=auto
             # allow undo/redo: true | false
             undo=auto
-            # which drawing everyone sees in the world: best | latest
-            displayPolicy=best
+            # which drawing everyone sees in the world: latest | best (highest accuracy)
+            displayPolicy=latest
             # mob texture sheets larger than this are drawn at half size (hardcore always uses full size)
             mobCanvasMax=32
             # stop players placing blocks they have not drawn yet
             lockPlacement=true
             # let a dedicated server download the official client jar from Mojang to get the textures
             downloadVanillaAssets=true
+            # mob challenges on or off. Change in game with: /drawcraft mobs on|off
+            mobChallenges=false
             # mobs that trigger challenges (vanilla ids without "minecraft:")
             mobs=zombie,skeleton,creeper,spider,cow,pig,sheep,chicken,enderman
             # blocks that never trigger challenges, e.g. short_grass,tall_grass
@@ -84,8 +91,13 @@ public final class Settings {
         s.hints = !hard;
         s.undo = !hard;
         s.referenceEyedropper = !hard;
+        s.any = !hard;
         String v = get(p, "validation");
-        if (v != null) s.strict = v.equalsIgnoreCase("strict");
+        if (v != null) {
+            s.strict = v.equalsIgnoreCase("strict");
+            s.any = v.equalsIgnoreCase("any");
+        }
+        s.mobChallenges = bool(p, "mobChallenges", false);
         s.threshold = Math.clamp(number(p, "accuracyThreshold", s.threshold), 1, 100);
         s.tolerance = (int) Math.clamp(number(p, "colorTolerance", s.tolerance), 0, 255);
         // Hardcore never gives hints or undo, whatever the file says.
@@ -93,7 +105,7 @@ public final class Settings {
             s.hints = bool(p, "hints", s.hints);
             s.undo = bool(p, "undo", s.undo);
         }
-        s.display = choice(Display.class, p.getProperty("displayPolicy"), Display.BEST);
+        s.display = choice(Display.class, p.getProperty("displayPolicy"), Display.LATEST);
         s.mobCanvasMax = (int) Math.clamp(number(p, "mobCanvasMax", 32), 16, 128);
         if (hard) s.mobCanvasMax = 128;
         s.lockPlacement = bool(p, "lockPlacement", true);
@@ -101,6 +113,20 @@ public final class Settings {
         if (p.getProperty("mobs") != null) s.mobs = list(p.getProperty("mobs"));
         if (p.getProperty("ignoredBlocks") != null) s.ignoredBlocks = list(p.getProperty("ignoredBlocks"));
         return s;
+    }
+
+    /** Rewrites one key in the settings file, keeping the comments. */
+    public static void saveKey(Path file, String key, String value) throws IOException {
+        java.util.List<String> lines = new java.util.ArrayList<>(Files.readAllLines(file, StandardCharsets.UTF_8));
+        boolean found = false;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).startsWith(key + "=")) {
+                lines.set(i, key + "=" + value);
+                found = true;
+            }
+        }
+        if (!found) lines.add(key + "=" + value);
+        Files.write(file, lines, StandardCharsets.UTF_8);
     }
 
     private static String get(Properties p, String key) {

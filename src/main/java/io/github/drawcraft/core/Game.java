@@ -59,7 +59,7 @@ public final class Game {
     }
 
     public void mobKilled(UUID player, String mob) {
-        if (settings.mobs.contains(mob)) encounter(player, assets.mobTextures(mob), mob);
+        if (settings.mobChallenges && settings.mobs.contains(mob)) encounter(player, assets.mobTextures(mob), mob);
     }
 
     private void encounter(UUID finder, List<String> textures, String subject) {
@@ -80,6 +80,19 @@ public final class Game {
             }
             if (any) host.tell(id, "Texture locked: " + subject.replace('_', ' ') + "! Press your DrawCraft key (J) to draw it.");
         }
+    }
+
+    /** Turns mob challenges on or off. Turning them off frees every mob texture that was still locked. */
+    public void setMobChallenges(boolean on) {
+        settings.mobChallenges = on;
+        if (on) return;
+        progress.partyLocked.removeIf(t -> t.startsWith("entity/"));
+        for (Progress.Player p : progress.players.values()) {
+            p.locked.removeIf(t -> t.startsWith("entity/"));
+            p.openedAt.keySet().removeIf(t -> t.startsWith("entity/"));
+        }
+        progress.markDirty();
+        for (UUID id : host.online()) join(id, progress.player(id).name);
     }
 
     public boolean isPlacementLocked(UUID player, String block) {
@@ -124,7 +137,7 @@ public final class Game {
             out.writeUTF(texture);
             Wire.writeTex(out, ref);
             out.writeBoolean(settings.strict);
-            out.writeDouble(settings.threshold);
+            out.writeDouble(settings.any ? 0 : settings.threshold);
             out.writeBoolean(settings.undo);
             out.writeBoolean(settings.hints);
             out.writeBoolean(settings.referenceEyedropper);
@@ -136,7 +149,9 @@ public final class Game {
         Tex ref = canvasReference(texture);
         if (ref == null || !p.locked.contains(texture) || !p.openedAt.containsKey(texture)
                 || drawing.width() != ref.width() || drawing.height() != ref.height()) return;
-        Validator.Result r = Validator.compare(ref, drawing, settings.tolerance, settings.threshold, settings.strict);
+        Validator.Result r = settings.any
+                ? Validator.anything(ref, drawing, settings.tolerance)
+                : Validator.compare(ref, drawing, settings.tolerance, settings.threshold, settings.strict);
         host.send(id, Wire.message(Wire.RESULT, out -> {
             out.writeUTF(texture);
             out.writeDouble(r.accuracy());

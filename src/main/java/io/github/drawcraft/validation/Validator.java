@@ -32,6 +32,14 @@ public final class Validator {
         return new Result(accuracy, passed, wrong);
     }
 
+    /** Accepts any drawing that is not empty. The accuracy is still worked out for the leaderboard. */
+    public static Result anything(Tex reference, Tex drawing, int tolerance) {
+        Result measured = compare(reference, drawing, tolerance, 0, false);
+        boolean drawn = false;
+        for (int p : drawing.argb()) if ((p >>> 24) != 0) { drawn = true; break; }
+        return new Result(measured.accuracy(), drawn, new boolean[0]);
+    }
+
     private static boolean close(int a, int b, int tolerance) {
         for (int shift = 0; shift <= 24; shift += 8) {
             if (Math.abs((a >>> shift & 255) - (b >>> shift & 255)) > tolerance) return false;

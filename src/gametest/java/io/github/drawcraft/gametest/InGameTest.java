@@ -39,10 +39,18 @@ public class InGameTest implements FabricClientGameTest {
         LOG.info("--- dedicated server ---");
         Properties properties = new Properties();
         properties.setProperty("level-type", "minecraft:flat");
-        try (TestDedicatedServerContext server = context.worldBuilder().createServer(properties);
-             TestDedicatedServerConnection connection = server.connect()) {
-            connection.waitForChunksRender();
-            play(context, server);
+        try (TestDedicatedServerContext server = context.worldBuilder().createServer(properties)) {
+            try (TestDedicatedServerConnection connection = server.connect()) {
+                connection.waitForChunksRender();
+                play(context, server);
+            }
+            // Joining later (as a friend would) must deliver everyone's drawings, with nothing left locked.
+            LOG.info("--- rejoin ---");
+            try (TestDedicatedServerConnection connection = server.connect()) {
+                connection.waitForChunksDownload();
+                await(context, "drawings delivered on join", () -> ClientState.art.containsKey("block/stone")
+                        && ClientState.art.containsKey("entity/pig/pig_temperate") && ClientState.locked.isEmpty());
+            }
         }
         LOG.info("DrawCraft in-game test passed");
     }
@@ -96,6 +104,7 @@ public class InGameTest implements FabricClientGameTest {
         check(drawn[0] > 500, "the drawing should be visible on stone blocks");
 
         // Same for a mob.
+        server.runCommand("drawcraft mobs on");
         server.runCommand("execute at @p run summon minecraft:pig ~ ~ ~2 {NoAI:1b,Silent:1b}");
         context.waitTicks(10);
         server.runCommand("damage @e[type=minecraft:pig,limit=1] 1000 minecraft:player_attack by @p");

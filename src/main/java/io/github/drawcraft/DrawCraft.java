@@ -14,6 +14,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +37,8 @@ public final class DrawCraft implements ModInitializer {
     private static Game game;
     private static Progress progress;
     private static Path saveFile;
+    private static Path settingsFile;
+    private static Settings settings;
     private static int ticks;
 
     /** Null when no server is running or setup failed (see the log). */
@@ -45,6 +51,14 @@ public final class DrawCraft implements ModInitializer {
         Payloads.register();
         BlockEvents.register();
         MobEvents.register();
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("drawcraft")
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.literal("mobs")
+                                .executes(c -> report(c.getSource()))
+                                .then(Commands.literal("on").executes(c -> setMobs(c.getSource(), true)))
+                                .then(Commands.literal("off").executes(c -> setMobs(c.getSource(), false))))));
 
         ServerLifecycleEvents.SERVER_STARTED.register(DrawCraft::start);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -68,7 +82,8 @@ public final class DrawCraft implements ModInitializer {
 
     private static void start(MinecraftServer server) {
         try {
-            Settings settings = Settings.load(FabricLoader.getInstance().getConfigDir().resolve("drawcraft.properties"));
+            settingsFile = FabricLoader.getInstance().getConfigDir().resolve("drawcraft.properties");
+            settings = Settings.load(settingsFile);
             saveFile = server.getWorldPath(LevelResource.DATA).resolve("drawcraft/progress.dat");
             progress = Progress.load(saveFile);
             VanillaAssets assets = new VanillaAssets(AssetLocator.locate(settings.downloadVanillaAssets, LOG));
@@ -79,6 +94,29 @@ public final class DrawCraft implements ModInitializer {
             progress = null;
             LOG.error("DrawCraft is disabled for this session", e);
         }
+    }
+
+    private static int report(CommandSourceStack source) {
+        boolean on = settings != null && settings.mobChallenges;
+        source.sendSuccess(() -> Component.literal("DrawCraft mob challenges are " + (on ? "ON" : "OFF")
+                + ". Use /drawcraft mobs on|off"), false);
+        return 1;
+    }
+
+    private static int setMobs(CommandSourceStack source, boolean on) {
+        if (game == null || settings == null) {
+            source.sendFailure(Component.literal("DrawCraft is not running (see the server log)."));
+            return 0;
+        }
+        game.setMobChallenges(on);
+        try {
+            Settings.saveKey(settingsFile, "mobChallenges", Boolean.toString(on));
+        } catch (IOException e) {
+            LOG.error("Could not save the setting", e);
+        }
+        source.sendSuccess(() -> Component.literal("DrawCraft mob challenges are now " + (on ? "ON" : "OFF")
+                + (on ? "" : ". Locked mob textures were freed.")), true);
+        return 1;
     }
 
     private static Game.Host host(MinecraftServer server) {

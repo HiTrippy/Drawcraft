@@ -180,7 +180,7 @@ public final class EditorScreen extends Screen {
         ClientState.Challenge c = challenge();
         if (c == null) {
             String message = !subjects().isEmpty() ? "Loading..."
-                    : result != null && result.passed() ? "Accepted with " + Math.round(result.accuracy()) + "%! Nothing left to draw."
+                    : result != null && result.passed() ? "Accepted! Nothing left to draw."
                     : "Nothing to draw. Break a new block or defeat a new mob.";
             g.centeredText(font, message, width / 2, height / 2, 0xFFFFFFFF);
             cell = 0;
@@ -273,8 +273,10 @@ public final class EditorScreen extends Screen {
             }
         }
         String status = result != null && result.texture().equals(c.texture())
-                ? "Accuracy " + Math.round(result.accuracy() * 10) / 10.0 + "%" + (result.passed() ? " - accepted!" : " - not yet")
-                : c.strict() ? "Every pixel must match" : "Need " + Math.round(c.threshold()) + "%";
+                ? (c.threshold() <= 0 && !c.strict()
+                        ? (result.passed() ? "Accepted!" : "Draw something first!")
+                        : "Accuracy " + Math.round(result.accuracy() * 10) / 10.0 + "%" + (result.passed() ? " - accepted!" : " - not yet"))
+                : c.strict() ? "Every pixel must match" : c.threshold() <= 0 ? "Any drawing works - then press Submit" : "Need " + Math.round(c.threshold()) + "%";
         g.text(font, status, 56, height - 24, result != null && !result.passed() ? 0xFFFF8080 : 0xFFFFFFFF);
         g.text(font, "Scroll: zoom  Arrows: move  Right-click: erase", 56, height - 12, 0xFF808090);
     }

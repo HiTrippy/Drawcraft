@@ -52,6 +52,7 @@ public final class CoreTests {
         normalFlow(root);
         partyFlow(root);
         hardcoreFlow(root);
+        anyFlow(root);
         System.out.println("All " + checks + " checks passed");
     }
 
@@ -99,12 +100,12 @@ public final class CoreTests {
 
     static void settings(Path root) throws IOException {
         Settings s = Settings.load(root.resolve("cfg/drawcraft.properties"));
-        check(s.mode == Settings.Mode.NORMAL && !s.strict && s.threshold == 70 && s.mobs.size() == 9, "defaults");
+        check(s.mode == Settings.Mode.NORMAL && s.any && !s.strict && !s.mobChallenges && s.mobs.size() == 9, "defaults");
         Properties p = new Properties();
         p.setProperty("mode", "hardcore");
         p.setProperty("undo", "true");
         Settings h = Settings.from(p);
-        check(h.strict && !h.undo && !h.hints && h.mobCanvasMax == 128, "hardcore");
+        check(h.strict && !h.any && !h.undo && !h.hints && h.mobCanvasMax == 128, "hardcore");
     }
 
     static byte[] open(String t) { return Wire.message(Wire.OPEN, o -> o.writeUTF(t)); }
@@ -117,7 +118,11 @@ public final class CoreTests {
         FakeHost host = new FakeHost();
         Progress progress = new Progress();
         VanillaAssets a = new VanillaAssets(root);
-        Game g = new Game(new Settings(), a, progress, host);
+        Settings relaxed = new Settings();
+        relaxed.any = false;
+        relaxed.display = Settings.Display.BEST;
+        relaxed.mobChallenges = true;
+        Game g = new Game(relaxed, a, progress, host);
         host.online.add(ALICE);
         host.online.add(BOB);
         g.join(ALICE, "alice");
@@ -179,6 +184,37 @@ public final class CoreTests {
         check(host.count(BOB, Wire.LOCK) == 2, "late joiner shares challenges");
         g.blockBroken(BOB, "stone");
         check(progress.player(ALICE).locked.contains("block/stone"), "shared with everyone online");
+    }
+
+    static void anyFlow(Path root) {
+        FakeHost host = new FakeHost();
+        Progress progress = new Progress();
+        VanillaAssets a = new VanillaAssets(root);
+        Settings s = new Settings();
+        Game g = new Game(s, a, progress, host);
+        host.online.add(ALICE);
+        g.join(ALICE, "alice");
+        g.mobKilled(ALICE, "zombie");
+        check(progress.player(ALICE).locked.isEmpty(), "mob challenges are off by default");
+        g.blockBroken(ALICE, "stone");
+        g.receive(ALICE, open("block/stone"));
+        g.receive(ALICE, submit("block/stone", Tex.blank(16, 16)));
+        check(progress.player(ALICE).locked.contains("block/stone"), "an empty canvas is not a drawing");
+        int[] scribble = new int[256];
+        scribble[5] = RED;
+        g.receive(ALICE, submit("block/stone", new Tex(16, 16, scribble)));
+        check(progress.player(ALICE).locked.isEmpty(), "a single scribble is accepted");
+        check(g.champion("block/stone").tex().argb()[5] == RED, "scribble is what everyone sees");
+
+        g.setMobChallenges(true);
+        g.mobKilled(ALICE, "zombie");
+        check(progress.player(ALICE).locked.contains("entity/zombie/zombie"), "mob challenges can be switched on");
+        long locks = host.count(ALICE, Wire.LOCK);
+        g.setMobChallenges(false);
+        check(progress.player(ALICE).locked.isEmpty() && host.count(ALICE, Wire.RESET) == 2, "switching off frees locked mobs and resyncs");
+        check(host.count(ALICE, Wire.LOCK) == locks, "nothing re-locked");
+        g.mobKilled(ALICE, "pig");
+        check(progress.player(ALICE).locked.isEmpty(), "off again");
     }
 
     static void hardcoreFlow(Path root) {
