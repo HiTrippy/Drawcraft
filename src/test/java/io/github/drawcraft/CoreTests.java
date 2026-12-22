@@ -55,6 +55,7 @@ public final class CoreTests {
         partyFlow(root);
         hardcoreFlow(root);
         anyFlow(root);
+        oneDrawer(root);
         System.out.println("All " + checks + " checks passed");
     }
 
@@ -153,6 +154,7 @@ public final class CoreTests {
         relaxed.any = false;
         relaxed.display = Settings.Display.BEST;
         relaxed.mobChallenges = true;
+        relaxed.oneDrawerPerTexture = false;
         Game g = new Game(relaxed, a, progress, host);
         host.online.add(ALICE);
         host.online.add(BOB);
@@ -215,6 +217,28 @@ public final class CoreTests {
         check(host.count(BOB, Wire.LOCK) == 2, "late joiner shares challenges");
         g.blockBroken(BOB, "stone");
         check(progress.player(ALICE).locked.contains("block/stone"), "shared with everyone online");
+    }
+
+    static void oneDrawer(Path root) {
+        FakeHost host = new FakeHost();
+        Progress progress = new Progress();
+        VanillaAssets a = new VanillaAssets(root);
+        Game g = new Game(new Settings(), a, progress, host);
+        host.online.add(ALICE);
+        host.online.add(BOB);
+        g.blockBroken(ALICE, "stone");
+        g.blockBroken(BOB, "stone");
+        check(progress.player(BOB).locked.isEmpty(), "friend is not asked while it is being drawn");
+        host.online.remove(ALICE);
+        g.blockBroken(BOB, "stone");
+        check(progress.player(BOB).locked.contains("block/stone"), "an absent player's claim passes on");
+        host.online.add(ALICE);
+        g.join(ALICE, "alice");
+        check(progress.player(ALICE).locked.isEmpty(), "and is not duplicated on return");
+        g.receive(BOB, open("block/stone"));
+        g.receive(BOB, submit("block/stone", a.texture("block/stone")));
+        g.blockBroken(ALICE, "stone");
+        check(progress.player(ALICE).locked.isEmpty(), "a finished texture is never asked again");
     }
 
     static void anyFlow(Path root) {

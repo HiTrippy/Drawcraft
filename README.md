@@ -51,6 +51,8 @@ If the build fails, copy the error lines into the chat where you got this and th
 - **Brush size** slider or `[` `]`. `B` pencil, `E` eraser, `G` fill, `X` swaps foreground and background.
   Right-drag erases, scroll zooms, arrow keys move the zoomed view, Ctrl+Z / Ctrl+Y undo and redo.
 - Overlay layers (the grass fringe) are not drawn separately; your drawing of the side replaces them.
+- While the editor is open with something to draw, you cannot be hurt and mobs ignore you. The world keeps running.
+- Only one player is asked to draw each texture. If they leave before finishing, the next player to find it gets it.
 - Press **Submit**. **Any drawing is accepted** (just not a blank canvas), and it replaces the texture for everyone.
   Want it harder? Set `validation=relaxed` or `strict` (see Configuration); then pink dots mark wrong pixels.
 - **Gallery** shows everyone's drawings of textures you are no longer locked on. **Leaderboard** ranks
@@ -85,6 +87,8 @@ Server: `config/drawcraft.properties` (created on first start; restart after edi
 | hints, undo | auto | forced off in hardcore |
 | displayPolicy | latest | latest or best (highest accuracy) |
 | mobCanvasMax | 32 | larger mob sheets are drawn at half size |
+| oneDrawerPerTexture | true | a texture one player is drawing or has drawn is not asked of others (not party mode) |
+| protectWhileDrawing | true | no damage and ignored by mobs while the editor is open |
 | lockPlacement | true | block placing of undrawn blocks |
 | downloadVanillaAssets | true | dedicated server texture download |
 | mobChallenges | false | mob challenges on/off; change in game with `/drawcraft mobs on` or `off` (operators) |

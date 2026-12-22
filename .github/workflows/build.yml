@@ -26,6 +26,12 @@ jobs:
           distribution: 'microsoft'
       - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
       - run: chmod +x ./gradlew && xvfb-run -a ./gradlew runClientGametest -PacceptEula --stacktrace
+      - name: Print key screenshots into the log
+        if: always()
+        run: |
+          for f in $(find . -name '*.png' -path '*screenshots*' | grep -E '1b-colour|7-grass|8-grass' | head -3); do
+            echo "SHOT $(basename "$f") $(base64 -w0 "$f")"
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

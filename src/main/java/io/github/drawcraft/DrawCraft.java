@@ -5,6 +5,7 @@ import io.github.drawcraft.assets.VanillaAssets;
 import io.github.drawcraft.block.BlockEvents;
 import io.github.drawcraft.config.Settings;
 import io.github.drawcraft.core.Game;
+import io.github.drawcraft.mob.DrawingProtection;
 import io.github.drawcraft.mob.MobEvents;
 import io.github.drawcraft.network.Payloads;
 import io.github.drawcraft.network.Wire;
@@ -12,6 +13,7 @@ import io.github.drawcraft.storage.Progress;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -69,12 +71,17 @@ public final class DrawCraft implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (++ticks % 600 == 0) save();
         });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DrawingProtection.stop(handler.getPlayer()));
         ServerPlayNetworking.registerGlobalReceiver(Payloads.ToServer.TYPE, (payload, context) -> {
             if (game == null) return;
             ServerPlayer player = context.player();
             // The client says hello once it is really in the world; sending at join time is too early.
             if (payload.data().length > 0 && payload.data()[0] == Wire.HELLO) {
+                DrawingProtection.stop(player);
                 game.join(player.getUUID(), player.getName().getString());
+            } else if (payload.data().length > 1 && payload.data()[0] == Wire.BUSY) {
+                if (payload.data()[1] != 0 && settings.protectWhileDrawing) DrawingProtection.start(player);
+                else DrawingProtection.stop(player);
             } else {
                 game.receive(player.getUUID(), payload.data());
             }

@@ -51,6 +51,8 @@ public final class Game {
                 if (!p.done.containsKey(t)) p.locked.add(t);
             }
         }
+        // Drop anything somebody else has drawn, or is drawing right now.
+        p.locked.removeIf(t -> takenByOther(id, t));
         progress.markDirty();
         host.send(id, Wire.message(Wire.RESET, out -> {}));
         for (String t : allDrawn()) host.send(id, artMessage(t));
@@ -76,7 +78,7 @@ public final class Game {
             Progress.Player p = progress.player(id);
             boolean any = false;
             for (String t : textures) {
-                if (p.done.containsKey(t) || !p.locked.add(t)) continue;
+                if (p.done.containsKey(t) || takenByOther(id, t) || !p.locked.add(t)) continue;
                 any = true;
                 progress.markDirty();
                 if (host.online().contains(id)) host.send(id, lockMessage(t));
@@ -96,6 +98,19 @@ public final class Game {
         }
         progress.markDirty();
         for (UUID id : host.online()) join(id, progress.player(id).name);
+    }
+
+    private boolean exclusive() {
+        return settings.oneDrawerPerTexture && settings.mode != Settings.Mode.PARTY;
+    }
+
+    /** A finished drawing always counts; an unfinished one only while its owner is online. */
+    private boolean takenByOther(UUID player, String texture) {
+        if (!exclusive()) return false;
+        Set<UUID> online = host.online();
+        return progress.players.entrySet().stream().anyMatch(e -> !e.getKey().equals(player)
+                && (e.getValue().done.containsKey(texture)
+                || online.contains(e.getKey()) && e.getValue().locked.contains(texture)));
     }
 
     public boolean isPlacementLocked(UUID player, String block) {
@@ -172,6 +187,13 @@ public final class Game {
         if (champion(texture) != before) {
             byte[] art = artMessage(texture);
             for (UUID other : host.online()) host.send(other, art);
+        }
+        if (exclusive()) {
+            progress.players.forEach((other, q) -> {
+                if (q.locked.remove(texture) && host.online().contains(other)) {
+                    host.send(other, Wire.message(Wire.UNLOCK, out -> out.writeUTF(texture)));
+                }
+            });
         }
         String line = p.name + " drew " + pretty(texture) + " (" + Math.round(r.accuracy()) + "%)";
         for (UUID other : host.online()) host.tell(other, line);

@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -173,6 +174,44 @@ public class InGameTest implements FabricClientGameTest {
         context.setScreen(() -> null);
         context.waitTicks(20);
         context.takeScreenshot("8-grass-drawn");
+
+        // A player with the editor open is left alone by monsters.
+        server.runCommand("difficulty normal");
+        server.runCommand("execute at @p run setblock ~2 ~ ~ minecraft:cobblestone");
+        context.waitTicks(10);
+        server.runOnServer(minecraft -> {
+            ServerPlayer player = minecraft.getPlayerList().getPlayers().get(0);
+            player.gameMode.destroyBlock(player.blockPosition().offset(2, 0, 0));
+        });
+        await(context, "cobblestone locked", () -> ClientState.locked.contains("block/cobblestone"));
+        context.setScreen(EditorScreen::new);
+        context.waitTicks(10);
+        float health = health(server);
+        server.runCommand("execute at @p run summon minecraft:husk ~1 ~ ~ {PersistenceRequired:1b}");
+        context.waitTicks(100);
+        check(health(server) == health, "a drawing player must not be hurt");
+        check(!hunted(server), "monsters must ignore a drawing player");
+        context.setScreen(() -> null);
+        context.waitTicks(80);
+        check(health(server) < health || hunted(server), "monsters notice the player again after closing");
+        server.runCommand("kill @e[type=minecraft:husk]");
+        server.runCommand("difficulty peaceful");
+        LOG.info("ok: protected while drawing");
+        context.runOnClient(client -> ClientState.send(Wire.OPEN, out -> out.writeUTF("block/cobblestone")));
+        await(context, "cobblestone opened", () -> ClientState.challenges.containsKey("block/cobblestone"));
+        submit(context, "block/cobblestone", MAGENTA);
+    }
+
+    private static float health(TestServerContext server) {
+        return server.computeOnServer(minecraft -> minecraft.getPlayerList().getPlayers().get(0).getHealth());
+    }
+
+    private static boolean hunted(TestServerContext server) {
+        return server.computeOnServer(minecraft -> {
+            ServerPlayer player = minecraft.getPlayerList().getPlayers().get(0);
+            return !player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16),
+                    mob -> mob.getTarget() == player).isEmpty();
+        });
     }
 
     /** Submits the reference with every fourth opaque pixel recoloured: 75% accurate, so it passes. */

@@ -25,6 +25,7 @@ public final class DrawCraftClient implements ClientModInitializer {
     private static boolean autoOpen = true;
     private static int quietTicks;
     private static boolean helloSent;
+    private static boolean busy;
 
     @Override
     public void onInitializeClient() {
@@ -37,6 +38,7 @@ public final class DrawCraftClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             ClientState.reset();
             helloSent = false;
+            busy = false;
         }));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -45,6 +47,12 @@ public final class DrawCraftClient implements ClientModInitializer {
             if (!helloSent && client.player != null && ClientPlayNetworking.canSend(Payloads.ToServer.TYPE)) {
                 helloSent = true;
                 ClientState.send(Wire.HELLO, out -> { });
+            }
+            // Tell the server while we are drawing, so it can keep us safe until the editor is closed.
+            boolean drawing = client.gui.screen() instanceof EditorScreen && (busy || !ClientState.locked.isEmpty());
+            if (drawing != busy && helloSent) {
+                busy = drawing;
+                ClientState.send(Wire.BUSY, out -> out.writeBoolean(drawing));
             }
             while (openKey.consumeClick()) {
                 if (client.gui.screen() == null) client.gui.setScreen(new EditorScreen());

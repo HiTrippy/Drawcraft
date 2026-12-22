@@ -30,6 +30,10 @@ public final class Settings {
     public Display display = Display.LATEST;
     public int mobCanvasMax = 32;
     public boolean lockPlacement = true;
+    /** Outside party mode, a texture one player is drawing (or has drawn) is not given to anyone else. */
+    public boolean oneDrawerPerTexture = true;
+    /** Players with the editor open cannot be hurt and are ignored by mobs. */
+    public boolean protectWhileDrawing = true;
     public boolean downloadVanillaAssets = true;
     public Set<String> mobs = Set.of("zombie", "skeleton", "creeper", "spider", "cow", "pig", "sheep", "chicken", "enderman");
     public Set<String> ignoredBlocks = Set.of();
@@ -56,6 +60,10 @@ public final class Settings {
             mobCanvasMax=32
             # stop players placing blocks they have not drawn yet
             lockPlacement=true
+            # a texture one player is drawing or has drawn is never asked of another (not used in party mode)
+            oneDrawerPerTexture=true
+            # players with the drawing editor open cannot be hurt and mobs ignore them
+            protectWhileDrawing=true
             # let a dedicated server download the official client jar from Mojang to get the textures
             downloadVanillaAssets=true
             # mob challenges on or off. Change in game with: /drawcraft mobs on|off
@@ -107,6 +115,8 @@ public final class Settings {
         s.mobCanvasMax = (int) Math.clamp(number(p, "mobCanvasMax", 32), 16, 128);
         if (hard) s.mobCanvasMax = 128;
         s.lockPlacement = bool(p, "lockPlacement", true);
+        s.oneDrawerPerTexture = bool(p, "oneDrawerPerTexture", true);
+        s.protectWhileDrawing = bool(p, "protectWhileDrawing", true);
         s.downloadVanillaAssets = bool(p, "downloadVanillaAssets", true);
         if (p.getProperty("mobs") != null) s.mobs = list(p.getProperty("mobs"));
         if (p.getProperty("ignoredBlocks") != null) s.ignoredBlocks = list(p.getProperty("ignoredBlocks"));
