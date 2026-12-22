@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.drawcraft.client.gui.EditorScreen;
 import io.github.drawcraft.client.render.TextureReplacer;
 import io.github.drawcraft.network.Payloads;
+import io.github.drawcraft.network.Wire;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -23,6 +24,7 @@ public final class DrawCraftClient implements ClientModInitializer {
     private static KeyMapping openKey;
     private static boolean autoOpen = true;
     private static int quietTicks;
+    private static boolean helloSent;
 
     @Override
     public void onInitializeClient() {
@@ -32,10 +34,18 @@ public final class DrawCraftClient implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(Payloads.ToClient.TYPE,
                 (payload, context) -> ClientState.receive(payload.data()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ClientState::reset));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+            ClientState.reset();
+            helloSent = false;
+        }));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TextureReplacer.tick();
+            // Ask the server for the current locks and drawings once we are really in the world.
+            if (!helloSent && client.player != null && ClientPlayNetworking.canSend(Payloads.ToServer.TYPE)) {
+                helloSent = true;
+                ClientState.send(Wire.HELLO, out -> { });
+            }
             while (openKey.consumeClick()) {
                 if (client.gui.screen() == null) client.gui.setScreen(new EditorScreen());
             }

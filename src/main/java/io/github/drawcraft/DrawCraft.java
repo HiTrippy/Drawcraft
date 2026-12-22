@@ -7,11 +7,11 @@ import io.github.drawcraft.config.Settings;
 import io.github.drawcraft.core.Game;
 import io.github.drawcraft.mob.MobEvents;
 import io.github.drawcraft.network.Payloads;
+import io.github.drawcraft.network.Wire;
 import io.github.drawcraft.storage.Progress;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -69,16 +69,15 @@ public final class DrawCraft implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (++ticks % 600 == 0) save();
         });
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            ServerPlayer player = handler.getPlayer();
-            LOG.info("DrawCraft join: {} game={} canSend={}", player.getName().getString(), game != null,
-                    ServerPlayNetworking.canSend(player, Payloads.ToClient.TYPE));
-            if (game != null && ServerPlayNetworking.canSend(player, Payloads.ToClient.TYPE)) {
-                game.join(player.getUUID(), player.getName().getString());
-            }
-        });
         ServerPlayNetworking.registerGlobalReceiver(Payloads.ToServer.TYPE, (payload, context) -> {
-            if (game != null) game.receive(context.player().getUUID(), payload.data());
+            if (game == null) return;
+            ServerPlayer player = context.player();
+            // The client says hello once it is really in the world; sending at join time is too early.
+            if (payload.data().length > 0 && payload.data()[0] == Wire.HELLO) {
+                game.join(player.getUUID(), player.getName().getString());
+            } else {
+                game.receive(player.getUUID(), payload.data());
+            }
         });
     }
 

@@ -16,7 +16,7 @@ public final class Wire {
     private Wire() {}
 
     // client -> server
-    public static final byte OPEN = 1, SUBMIT = 2, GALLERY = 3, LEADERBOARD = 4;
+    public static final byte OPEN = 1, SUBMIT = 2, GALLERY = 3, LEADERBOARD = 4, HELLO = 5;
     // server -> client
     public static final byte RESET = 10, LOCK = 11, UNLOCK = 12, ART = 13, CHALLENGE = 14, RESULT = 15, GALLERY_LIST = 16, BOARD = 17;
 
