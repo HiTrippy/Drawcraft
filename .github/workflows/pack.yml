@@ -15,6 +15,7 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
+          cache: gradle
       - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
       - run: echo "API=$(python3 pack/make_pack.py resolve)" >> "$GITHUB_ENV"
       - name: In-game test on 26.4

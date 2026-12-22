@@ -9,6 +9,7 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
+          cache: gradle
       - run: chmod +x ./gradlew && ./gradlew build --stacktrace
       - uses: actions/upload-artifact@v7
         with:
@@ -24,6 +25,7 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
+          cache: gradle
       - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
       - run: chmod +x ./gradlew && xvfb-run -a ./gradlew runClientGametest -PacceptEula --stacktrace
       - name: Print key screenshots into the log

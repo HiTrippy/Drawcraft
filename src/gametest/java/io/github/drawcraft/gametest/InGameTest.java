@@ -200,8 +200,8 @@ public class InGameTest implements FabricClientGameTest {
                 return "invulnerable=" + player.getAbilities().invulnerable + " health=" + player.getHealth()
                         + " difficulty=" + minecraft.overworld().getDifficulty() + " monsters="
                         + player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(32),
-                                mob -> mob.getType().toString().contains("husk")).stream()
-                        .map(mob -> mob.distanceTo(player) + " target=" + (mob.getTarget() != null)).toList();
+                                h -> h.getType().toString().contains("husk")).stream()
+                        .map(h -> h.distanceTo(player) + " target=" + (h.getTarget() != null)).toList();
             }));
             noticed = health(server) < health || hunted(server);
         }
