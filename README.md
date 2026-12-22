@@ -45,15 +45,19 @@ If the build fails, copy the error lines into the chat where you got this and th
   and you cannot place that block. Mob challenges are **off by default**; an operator can turn them on with
   `/drawcraft mobs on` (and off again, which frees any locked mob textures).
 - The editor opens when no other screen is up. Press **J** to open it any time (rebind in Controls).
-- Pick a colour from the palette, or use **Picker** on the original or your canvas. **Fill** floods an area.
+- Click the foreground square (bottom left) to open the **Colour Picker**: a colour field and slider, H S B and
+  R G B values (click the dot to choose what the slider controls), a hex box and recent colours. Type a value,
+  or nudge it with -/+, the scroll wheel or the arrow keys (Shift = 10). OK/Enter keeps it, Cancel/Esc discards.
+- **Brush size** slider or `[` `]`. `B` pencil, `E` eraser, `G` fill, `X` swaps foreground and background.
   Right-drag erases, scroll zooms, arrow keys move the zoomed view, Ctrl+Z / Ctrl+Y undo and redo.
+- Overlay layers (the grass fringe) are not drawn separately; your drawing of the side replaces them.
 - Press **Submit**. **Any drawing is accepted** (just not a blank canvas), and it replaces the texture for everyone.
   Want it harder? Set `validation=relaxed` or `strict` (see Configuration); then pink dots mark wrong pixels.
 - **Gallery** shows everyone's drawings of textures you are no longer locked on. **Leaderboard** ranks
   textures drawn, then accuracy, then speed (timed from when you first open a challenge).
 
 Textures are shared between blocks: drawing `dirt` also covers the underside of grass blocks. A grass
-block has four textures to draw, a log two.
+block has three textures to draw, a log two.
 
 ### Whose art is in the world?
 
@@ -65,7 +69,7 @@ with `displayPolicy=latest`). Until you encounter it you see that drawing, or va
 | Mode | Passing | Undo / hints | Challenges |
 |---|---|---|---|
 | normal | 70% of pixels, small colour tolerance | yes | each player's own |
-| hardcore | every pixel exact, mobs at full size | no, and no picking from the original | each player's own |
+| hardcore | every pixel exact, mobs at full size | no; needs exact colour values, so it is close to impossible by eye | each player's own |
 | party | as normal | yes | one encounter locks it for everyone; each draws their own |
 
 ## Configuration

@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerCon
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,6 +94,21 @@ public class InGameTest implements FabricClientGameTest {
             return false;
         });
 
+        context.runOnClient(client -> ((EditorScreen) client.gui.screen()).openChooser());
+        context.waitTicks(3);
+        int before = context.computeOnClient(client -> ((EditorScreen) client.gui.screen()).chooserColour());
+        double[] field = context.computeOnClient(client -> {
+            int[] p = ((EditorScreen) client.gui.screen()).chooserPoint(0.8, 0.2);
+            double scale = (double) client.getWindow().getScreenWidth() / client.getWindow().getGuiScaledWidth();
+            return new double[] {p[0] * scale, p[1] * scale};
+        });
+        context.getInput().setCursorPos(field[0], field[1]);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        await(context, "clicking the colour field changes the colour", () ->
+                Minecraft.getInstance().gui.screen() instanceof EditorScreen e && e.chooserColour() != before);
+        context.waitTicks(3);
+        context.takeScreenshot("1b-colour-chooser");
+
         context.setScreen(() -> null);
         context.waitTicks(10);
         int[] locked = count(context.takeScreenshot("2-stone-locked"));
@@ -133,6 +149,30 @@ public class InGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         context.takeScreenshot("6-nothing-left");
         context.setScreen(() -> null);
+
+        // Grass has a fringe overlay: it must not be a drawing of its own.
+        server.runCommand("execute at @p run setblock ~2 ~ ~ minecraft:grass_block");
+        context.waitTicks(10);
+        server.runOnServer(minecraft -> {
+            ServerPlayer player = minecraft.getPlayerList().getPlayers().get(0);
+            player.gameMode.destroyBlock(player.blockPosition().offset(2, 0, 0));
+        });
+        await(context, "grass side locked", () -> ClientState.locked.contains("block/grass_block_side"));
+        context.waitTicks(10);
+        check(context.computeOnClient(client -> ClientState.locked.stream().noneMatch(t -> t.endsWith("_overlay"))),
+                "no overlay challenge");
+        context.setScreen(() -> null);
+        server.runCommand("execute at @p run fill ~-2 ~ ~2 ~2 ~1 ~2 minecraft:grass_block");
+        context.waitTicks(20);
+        context.takeScreenshot("7-grass-locked");
+        for (String texture : context.computeOnClient(client -> java.util.List.copyOf(ClientState.locked))) {
+            context.runOnClient(client -> ClientState.send(Wire.OPEN, out -> out.writeUTF(texture)));
+            await(context, texture + " opened", () -> ClientState.challenges.containsKey(texture));
+            submit(context, texture, MAGENTA);
+        }
+        context.setScreen(() -> null);
+        context.waitTicks(20);
+        context.takeScreenshot("8-grass-drawn");
     }
 
     /** Submits the reference with every fourth opaque pixel recoloured: 75% accurate, so it passes. */

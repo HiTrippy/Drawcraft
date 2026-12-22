@@ -18,7 +18,7 @@ import java.util.Set;
 /** What the server has told this client, plus unfinished drawings. */
 public final class ClientState {
     public record Challenge(String texture, Tex reference, boolean strict, double threshold,
-                            boolean undo, boolean hints, boolean eyedropReference) {}
+                            boolean undo, boolean hints) {}
     public record Result(String texture, double accuracy, boolean passed, boolean[] wrong) {}
     public record GalleryEntry(String name, double accuracy, long millis, Tex tex) {}
     public record BoardRow(String name, int count, double accuracy, long millis) {}
@@ -86,7 +86,7 @@ public final class ClientState {
                 }
                 case Wire.CHALLENGE -> {
                     Challenge c = new Challenge(in.readUTF(), Wire.readTex(in), in.readBoolean(), in.readDouble(),
-                            in.readBoolean(), in.readBoolean(), in.readBoolean());
+                            in.readBoolean(), in.readBoolean());
                     challenges.put(c.texture(), c);
                 }
                 case Wire.RESULT -> {

@@ -71,7 +71,8 @@ public final class VanillaAssets implements Assets {
         }
         Set<String> out = new LinkedHashSet<>();
         for (String model : models) collect(model, out);
-        out.removeIf(id -> texture(id) == null);
+        // Overlays (the grass fringe) are not drawn separately; the client hides them instead.
+        out.removeIf(id -> id.endsWith("_overlay") || texture(id) == null);
         return List.copyOf(out);
     }
 

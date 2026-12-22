@@ -43,6 +43,9 @@ public final class Game {
     public void join(UUID id, String name) {
         Progress.Player p = progress.player(id);
         p.name = name;
+        // Overlays are no longer drawn; forget any that an older version locked.
+        p.locked.removeIf(t -> t.endsWith("_overlay"));
+        progress.partyLocked.removeIf(t -> t.endsWith("_overlay"));
         if (settings.mode == Settings.Mode.PARTY) {
             for (String t : progress.partyLocked) {
                 if (!p.done.containsKey(t)) p.locked.add(t);
@@ -140,7 +143,6 @@ public final class Game {
             out.writeDouble(settings.any ? 0 : settings.threshold);
             out.writeBoolean(settings.undo);
             out.writeBoolean(settings.hints);
-            out.writeBoolean(settings.referenceEyedropper);
         }));
     }
 
@@ -191,7 +193,7 @@ public final class Game {
 
     private Set<String> allDrawn() {
         Set<String> all = new LinkedHashSet<>();
-        for (Progress.Player p : progress.players.values()) all.addAll(p.done.keySet());
+        for (Progress.Player p : progress.players.values()) p.done.keySet().stream().filter(t -> !t.endsWith("_overlay")).forEach(all::add);
         return all;
     }
 

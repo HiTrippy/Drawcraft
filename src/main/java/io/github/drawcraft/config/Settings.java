@@ -27,7 +27,6 @@ public final class Settings {
     public int tolerance = 10;
     public boolean hints = true;
     public boolean undo = true;
-    public boolean referenceEyedropper = true;
     public Display display = Display.LATEST;
     public int mobCanvasMax = 32;
     public boolean lockPlacement = true;
@@ -90,7 +89,6 @@ public final class Settings {
         s.threshold = hard ? 100 : 70;
         s.hints = !hard;
         s.undo = !hard;
-        s.referenceEyedropper = !hard;
         s.any = !hard;
         String v = get(p, "validation");
         if (v != null) {

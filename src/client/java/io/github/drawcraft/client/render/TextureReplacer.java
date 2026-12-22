@@ -75,8 +75,29 @@ public final class TextureReplacer {
 
         if (texture.startsWith("block/")) {
             uploadSprite(atlas, Identifier.withDefaultNamespace(texture), wanted);
+            hideOverlay(mc, atlas, texture, wanted == original);
         } else {
             registerEntity(mc, png, original, wanted);
+        }
+    }
+
+    /**
+     * Some faces have a second layer on top (the grass fringe). While the face is locked or hand drawn,
+     * make that layer see-through so only the face itself shows.
+     */
+    private static void hideOverlay(Minecraft mc, TextureAtlas atlas, String texture, boolean restore) throws Exception {
+        Identifier png = Identifier.withDefaultNamespace("textures/" + texture + "_overlay.png");
+        var resource = mc.getResourceManager().getResource(png);
+        if (resource.isEmpty()) return;
+        try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
+            int w = image.getWidth(), h = image.getHeight();
+            int[] px = new int[w * h];
+            if (restore) {
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) px[y * w + x] = image.getPixel(x, y);
+                }
+            }
+            uploadSprite(atlas, Identifier.withDefaultNamespace(texture + "_overlay"), new Image(w, h, px));
         }
     }
 

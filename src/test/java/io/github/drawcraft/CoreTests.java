@@ -46,6 +46,8 @@ public final class CoreTests {
         Path root = Files.createTempDirectory("drawcraft-test");
         fixtures(root);
         validator();
+        colour();
+        overlays(root);
         png();
         assets(root);
         settings(root);
@@ -54,6 +56,35 @@ public final class CoreTests {
         hardcoreFlow(root);
         anyFlow(root);
         System.out.println("All " + checks + " checks passed");
+    }
+
+    static void colour() {
+        for (int rgb = 0; rgb <= 0xFFFFFF; rgb += 4099) {
+            int argb = 0xFF000000 | rgb;
+            check(new io.github.drawcraft.core.Colour(argb).argb() == argb, "colour round trip " + rgb);
+        }
+        var c = new io.github.drawcraft.core.Colour(0xFF0000FF);
+        check(c.get('H') == 240 && c.get('S') == 100 && c.get('V') == 100 && c.get('U') == 255, "blue");
+        c.set('V', 0);
+        c.set('V', 100);
+        check(c.argb() == 0xFF0000FF, "hue survives black");
+        c.set('R', 999);
+        check(c.argb() == 0xFFFF00FF, "clamped channel");
+    }
+
+    static void overlays(Path root) throws IOException {
+        Path dir = Files.createTempDirectory("drawcraft-overlay");
+        fixtures(dir);
+        json(dir, "blockstates/grass_block.json", "{\"variants\":{\"snowy=false\":{\"model\":\"block/grass_block\"}}}");
+        json(dir, "models/block/grass_block.json", "{\"textures\":{\"top\":\"block/g_top\",\"side\":\"block/g_side\",\"overlay\":\"block/g_side_overlay\",\"bottom\":\"block/dirt\"}}");
+        for (String t : new String[] {"g_top", "g_side", "g_side_overlay", "dirt"}) image(dir, "block/" + t, 16, 16);
+        var textures = new VanillaAssets(dir).blockTextures("grass_block");
+        check(textures.equals(List.of("block/g_top", "block/g_side", "block/dirt")), "no overlay challenge: " + textures);
+        FakeHost host = new FakeHost();
+        Progress progress = new Progress();
+        progress.player(ALICE).locked.add("block/g_side_overlay");
+        new Game(new Settings(), new VanillaAssets(dir), progress, host).join(ALICE, "alice");
+        check(progress.player(ALICE).locked.isEmpty(), "old overlay locks are dropped");
     }
 
     static void validator() {

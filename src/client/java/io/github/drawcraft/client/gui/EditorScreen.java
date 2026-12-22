@@ -25,14 +25,7 @@ import java.util.Set;
  */
 public final class EditorScreen extends Screen {
     private enum Tab { DRAW, GALLERY, BOARD }
-    private enum Tool { PENCIL, ERASER, FILL, PICK }
-
-    private static final int[] BASIC = {
-        0xFF000000, 0xFF3F3F3F, 0xFF7F7F7F, 0xFFBFBFBF, 0xFFFFFFFF, 0xFF7A1F1F, 0xFFD03030, 0xFFF08080,
-        0xFF8A4B12, 0xFFD9822B, 0xFFF2D13D, 0xFFF7EBA0, 0xFF1F5C23, 0xFF4CA83C, 0xFFA5D66B, 0xFF1D6F6F,
-        0xFF45C4C4, 0xFF1F2F7A, 0xFF3F6FD0, 0xFF9CC4F5, 0xFF4B1F6B, 0xFF9B4DCA, 0xFFD96BB0, 0xFF4A2F1B,
-        0xFF7A5230, 0xFFA57A4C, 0xFFD2AD7C, 0xFFF0C8A0,
-    };
+    private enum Tool { PENCIL, ERASER, FILL }
 
     private record Button(int x, int y, int w, int h, String label, boolean active, Runnable action) {
         boolean over(double mx, double my) {
@@ -42,6 +35,9 @@ public final class EditorScreen extends Screen {
 
     private static Tool tool = Tool.PENCIL;
     private static int colour = 0xFF7F7F7F;
+    private static int background = 0xFFFFFFFF;
+    private static int brush = 1;
+    private static final int MAX_BRUSH = 8;
     private static String selected;
 
     private Tab tab = Tab.DRAW;
@@ -53,13 +49,13 @@ public final class EditorScreen extends Screen {
     private boolean confirmClear;
     private int zoom = 1;
     private int viewX, viewY;
-    private int palettePage;
+    private ColourChooser chooser;
     private int galleryIndex;
     // canvas geometry from the last frame
     private int cx, cy, cell, visibleW, visibleH;
-    private int[] paletteShown = new int[0];
-    private int paletteX, paletteY;
     private int refX, refY, refCell;
+    private int sliderX, sliderY, sliderW, recentY;
+    private boolean sliding;
     private int painting = -1;
     private int lastCellX, lastCellY;
 
@@ -100,7 +96,6 @@ public final class EditorScreen extends Screen {
             redo.clear();
             zoom = 1;
             viewX = viewY = 0;
-            palettePage = 0;
             confirmClear = false;
         }
         return ClientState.drafts.computeIfAbsent(c.texture(),
@@ -167,6 +162,42 @@ public final class EditorScreen extends Screen {
             case GALLERY -> drawGallery(g);
             case BOARD -> drawBoard(g);
         }
+        if (chooser != null) {
+            // Left of the reference picture, so it stays visible while matching a colour.
+            int left = Math.clamp(refX - ColourChooser.WIDTH - 6, 2, Math.max(2, width - ColourChooser.WIDTH - 2));
+            int top = Math.max(2, Math.min(40, height - ColourChooser.HEIGHT - 2));
+            chooser.draw(g, font, left, top);
+        }
+    }
+
+    public void openChooser() {
+        openChooser(false);
+    }
+
+    private void openChooser(boolean forBackground) {
+        chooser = new ColourChooser(forBackground ? background : colour, picked -> {
+            if (forBackground) {
+                background = picked;
+            } else {
+                colour = picked;
+                if (tool == Tool.ERASER) tool = Tool.PENCIL;
+            }
+        }, () -> chooser = null);
+    }
+
+    /** Screen position of a point in the open chooser's colour field (fractions of its size). */
+    public int[] chooserPoint(double fx, double fy) {
+        return chooser == null ? null : chooser.fieldPoint(fx, fy);
+    }
+
+    public int chooserColour() {
+        return chooser == null ? 0 : chooser.argb();
+    }
+
+    private void swapColours() {
+        int t = colour;
+        colour = background;
+        background = t;
     }
 
     private void header(GuiGraphicsExtractor g, String text) {
@@ -199,7 +230,6 @@ public final class EditorScreen extends Screen {
                 case PENCIL -> "Pencil";
                 case ERASER -> "Eraser";
                 case FILL -> "Fill";
-                case PICK -> "Picker";
             };
             button(g, 6, y, 44, label, tool == t, () -> tool = t);
             y += 16;
@@ -228,24 +258,30 @@ public final class EditorScreen extends Screen {
         g.text(font, "Original", refX, refY - 10, 0xFFAAAAAA);
         image(g, ref, refX, refY, refCell);
 
-        paletteX = refX;
-        paletteY = refY + h * refCell + 8;
-        int cols = side / 11, rows = Math.max(1, (height - paletteY - 30) / 11);
-        int[] colours = palette(c);
-        int pages = Math.max(1, (colours.length + cols * rows - 1) / (cols * rows));
-        palettePage = Math.min(palettePage, pages - 1);
-        paletteShown = Arrays.copyOfRange(colours, palettePage * cols * rows,
-                Math.min(colours.length, (palettePage + 1) * cols * rows));
-        for (int i = 0; i < paletteShown.length; i++) {
-            int x0 = paletteX + i % cols * 11, y0 = paletteY + i / cols * 11;
-            if (paletteShown[i] == colour) g.fill(x0 - 1, y0 - 1, x0 + 11, y0 + 11, 0xFFFFFF00);
-            swatch(g, x0, y0, 10, paletteShown[i]);
+        sliderX = refX;
+        sliderW = side;
+        int below = refY + h * refCell + 6;
+        g.text(font, "Brush size: " + brush, refX, below, 0xFFFFFFFF);
+        sliderY = below + 11;
+        g.fill(sliderX, sliderY + 3, sliderX + sliderW, sliderY + 5, 0xFF66666E);
+        int knob = sliderX + (brush - 1) * (sliderW - 5) / (MAX_BRUSH - 1);
+        g.fill(knob, sliderY, knob + 5, sliderY + 8, 0xFFFFFFFF);
+
+        g.text(font, "Recent colours", refX, sliderY + 13, 0xFFAAAAAA);
+        recentY = sliderY + 24;
+        List<Integer> recent = RecentColours.list();
+        for (int i = 0; i < recent.size(); i++) {
+            int cols = sliderW / 12;
+            int x0 = sliderX + i % cols * 12, y0 = recentY + i / cols * 12;
+            g.fill(x0, y0, x0 + 11, y0 + 11, recent.get(i));
         }
-        if (pages > 1) {
-            button(g, paletteX, height - 28, side, "Colours " + (palettePage + 1) + "/" + pages, false,
-                    () -> palettePage = (palettePage + 1) % pages);
-        }
-        swatch(g, 6, height - 28, 20, colour);
+
+        // Foreground and background colours, as in Photoshop: click to change.
+        g.fill(17, height - 29, 41, height - 5, 0xFFFFFFFF);
+        g.fill(18, height - 28, 40, height - 6, background);
+        g.fill(5, height - 41, 29, height - 17, 0xFFFFFFFF);
+        g.fill(6, height - 40, 28, height - 18, colour);
+        button(g, 32, height - 44, 14, "X", false, this::swapColours);
 
         // Canvas in the middle. Zoom shows fewer cells, larger.
         int areaX = 56, areaY = 42, areaW = refX - areaX - 8, areaH = height - areaY - 30;
@@ -272,35 +308,24 @@ public final class EditorScreen extends Screen {
                 }
             }
         }
+        int[] hover = chooser == null ? cellAt(g.mouseX(), g.mouseY()) : null;
+        if (hover != null) {
+            int size = tool == Tool.FILL ? 1 : brush;
+            int bx = hover[0] - (size - 1) / 2 - viewX, by = hover[1] - (size - 1) / 2 - viewY;
+            int x1 = cx + Math.max(0, bx) * cell, y1 = cy + Math.max(0, by) * cell;
+            int x2 = cx + Math.min(visibleW, bx + size) * cell, y2 = cy + Math.min(visibleH, by + size) * cell;
+            g.fill(x1, y1, x2, y1 + 1, 0xFFFFFF00);
+            g.fill(x1, y2 - 1, x2, y2, 0xFFFFFF00);
+            g.fill(x1, y1, x1 + 1, y2, 0xFFFFFF00);
+            g.fill(x2 - 1, y1, x2, y2, 0xFFFFFF00);
+        }
         String status = result != null && result.texture().equals(c.texture())
                 ? (c.threshold() <= 0 && !c.strict()
                         ? (result.passed() ? "Accepted!" : "Draw something first!")
                         : "Accuracy " + Math.round(result.accuracy() * 10) / 10.0 + "%" + (result.passed() ? " - accepted!" : " - not yet"))
                 : c.strict() ? "Every pixel must match" : c.threshold() <= 0 ? "Any drawing works - then press Submit" : "Need " + Math.round(c.threshold()) + "%";
         g.text(font, status, 56, height - 24, result != null && !result.passed() ? 0xFFFF8080 : 0xFFFFFFFF);
-        g.text(font, "Scroll: zoom  Arrows: move  Right-click: erase", 56, height - 12, 0xFF808090);
-    }
-
-    /** Basic colours plus the texture's own; strict mode needs every exact colour. */
-    private int[] palette(ClientState.Challenge c) {
-        Set<Integer> set = new LinkedHashSet<>();
-        List<Integer> kept = new ArrayList<>();
-        for (int p : c.reference().argb()) {
-            if ((p >>> 24) == 0) continue;
-            if (c.strict()) {
-                set.add(p);
-            } else if (kept.stream().noneMatch(k -> near(k, p))) {
-                kept.add(p);
-            }
-        }
-        set.addAll(kept);
-        if (!c.strict()) for (int p : BASIC) set.add(p);
-        return set.stream().mapToInt(Integer::intValue).toArray();
-    }
-
-    private static boolean near(int a, int b) {
-        return Math.abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255))
-                + Math.abs((a & 255) - (b & 255)) < 18;
+        g.text(font, "Scroll: zoom  [ ]: brush  Right-drag: erase", 56, height - 12, 0xFF808090);
     }
 
     private void drawGallery(GuiGraphicsExtractor g) {
@@ -373,6 +398,10 @@ public final class EditorScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         boolean left = event.button() == InputConstants.MOUSE_BUTTON_LEFT;
+        if (chooser != null) {
+            if (left) chooser.click(mx, my);
+            return true;
+        }
         if (left) {
             for (Button b : List.copyOf(buttons)) {
                 if (b.over(mx, my)) {
@@ -384,36 +413,42 @@ public final class EditorScreen extends Screen {
         }
         ClientState.Challenge c = tab == Tab.DRAW ? challenge() : null;
         if (c == null) return false;
-        for (int i = 0; i < paletteShown.length; i++) {
-            int cols = Math.clamp(width / 4, 80, 140) / 11;
-            int x0 = paletteX + i % cols * 11, y0 = paletteY + i / cols * 11;
-            if (mx >= x0 && mx < x0 + 11 && my >= y0 && my < y0 + 11) {
-                colour = paletteShown[i];
-                if (tool == Tool.ERASER || tool == Tool.PICK) tool = Tool.PENCIL;
+        if (left && mx >= 6 && mx < 28 && my >= height - 40 && my < height - 18) {
+            openChooser(false);
+            return true;
+        }
+        if (left && mx >= 18 && mx < 40 && my >= height - 28 && my < height - 6) {
+            openChooser(true);
+            return true;
+        }
+        if (left && mx >= sliderX && mx < sliderX + sliderW && my >= sliderY && my < sliderY + 8) {
+            sliding = true;
+            slide(mx);
+            return true;
+        }
+        int cols = Math.max(1, sliderW / 12);
+        List<Integer> recent = RecentColours.list();
+        for (int i = 0; i < recent.size(); i++) {
+            int x0 = sliderX + i % cols * 12, y0 = recentY + i / cols * 12;
+            if (left && mx >= x0 && mx < x0 + 11 && my >= y0 && my < y0 + 11) {
+                colour = recent.get(i);
+                if (tool == Tool.ERASER) tool = Tool.PENCIL;
                 return true;
             }
         }
-        Tex ref = c.reference();
-        if (c.eyedropReference() && mx >= refX && my >= refY
-                && mx < refX + ref.width() * refCell && my < refY + ref.height() * refCell) {
-            take(ref.get((int) (mx - refX) / refCell, (int) (my - refY) / refCell));
-            return true;
-        }
         int[] at = cellAt(mx, my);
         if (at == null) return false;
-        int[] px = pixels(c);
         boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
-        if (left && tool == Tool.PICK) {
-            take(px[at[1] * ref.width() + at[0]]);
-            return true;
-        }
         if (!left && !right) return false;
+        Tex ref = c.reference();
+        int[] px = pixels(c);
         remember(px);
         int paint = right || tool == Tool.ERASER ? 0 : colour;
+        if (paint != 0) RecentColours.add(paint);
         if (left && tool == Tool.FILL) {
             fill(px, ref.width(), ref.height(), at[0], at[1], paint);
         } else {
-            px[at[1] * ref.width() + at[0]] = paint;
+            stamp(px, ref.width(), ref.height(), at[0], at[1], paint);
             painting = event.button();
             lastCellX = at[0];
             lastCellY = at[1];
@@ -421,8 +456,27 @@ public final class EditorScreen extends Screen {
         return true;
     }
 
+    private void slide(double mx) {
+        brush = Math.clamp(1 + Math.round((mx - sliderX - 2) * (MAX_BRUSH - 1) / (sliderW - 5)), 1, MAX_BRUSH);
+    }
+
+    private static void stamp(int[] px, int w, int h, int x, int y, int paint) {
+        int x0 = x - (brush - 1) / 2, y0 = y - (brush - 1) / 2;
+        for (int j = Math.max(0, y0); j < Math.min(h, y0 + brush); j++) {
+            for (int i = Math.max(0, x0); i < Math.min(w, x0 + brush); i++) px[j * w + i] = paint;
+        }
+    }
+
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (chooser != null) {
+            chooser.drag(event.x(), event.y());
+            return true;
+        }
+        if (sliding) {
+            slide(event.x());
+            return true;
+        }
         ClientState.Challenge c = tab == Tab.DRAW ? challenge() : null;
         int[] at = c == null ? null : cellAt(event.x(), event.y());
         if (painting < 0 || at == null) return false;
@@ -433,7 +487,7 @@ public final class EditorScreen extends Screen {
         for (int s = 1; s <= steps; s++) {
             int x = lastCellX + Math.round((at[0] - lastCellX) * s / (float) steps);
             int y = lastCellY + Math.round((at[1] - lastCellY) * s / (float) steps);
-            px[y * c.reference().width() + x] = paint;
+            stamp(px, c.reference().width(), c.reference().height(), x, y, paint);
         }
         lastCellX = at[0];
         lastCellY = at[1];
@@ -443,11 +497,17 @@ public final class EditorScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         painting = -1;
+        sliding = false;
+        if (chooser != null) chooser.release();
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (chooser != null) {
+            if (scrollY != 0) chooser.scroll(mouseX, mouseY, scrollY > 0 ? 1 : -1);
+            return true;
+        }
         if (tab != Tab.DRAW || cell == 0 || scrollY == 0) return false;
         int[] at = cellAt(mouseX, mouseY);
         zoom = Math.clamp(zoom + (scrollY > 0 ? 1 : -1), 1, 8);
@@ -460,6 +520,10 @@ public final class EditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (chooser != null) {
+            chooser.key(event);
+            return true;
+        }
         int key = event.key();
         if (event.hasControlDown() && key == InputConstants.KEY_Z) {
             step(undo, redo);
@@ -473,17 +537,14 @@ public final class EditorScreen extends Screen {
         else if (key == InputConstants.KEY_RIGHT) viewX++;
         else if (key == InputConstants.KEY_UP) viewY--;
         else if (key == InputConstants.KEY_DOWN) viewY++;
+        else if (key == InputConstants.KEY_LBRACKET) brush = Math.max(1, brush - 1);
+        else if (key == InputConstants.KEY_RBRACKET) brush = Math.min(MAX_BRUSH, brush + 1);
+        else if (key == InputConstants.KEY_B) tool = Tool.PENCIL;
+        else if (key == InputConstants.KEY_E) tool = Tool.ERASER;
+        else if (key == InputConstants.KEY_G) tool = Tool.FILL;
+        else if (key == InputConstants.KEY_X) swapColours();
         else return super.keyPressed(event);
         return true;
-    }
-
-    private void take(int argb) {
-        if ((argb >>> 24) == 0) {
-            tool = Tool.ERASER;
-        } else {
-            colour = argb;
-            tool = Tool.PENCIL;
-        }
     }
 
     private int[] cellAt(double mx, double my) {
