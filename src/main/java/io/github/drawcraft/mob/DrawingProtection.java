@@ -14,9 +14,9 @@ public final class DrawingProtection {
     private DrawingProtection() {}
 
     public static void start(ServerPlayer player) {
-        if (player.isInvulnerable()) return;
+        if (player.getAbilities().invulnerable) return;
         player.addTag(TAG);
-        player.setInvulnerable(true);
+        player.getAbilities().invulnerable = true;
         // Mobs already chasing this player give up.
         for (Mob mob : player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(48),
                 mob -> mob.getTarget() == player)) {
@@ -25,6 +25,6 @@ public final class DrawingProtection {
     }
 
     public static void stop(ServerPlayer player) {
-        if (player.removeTag(TAG)) player.setInvulnerable(false);
+        if (player.removeTag(TAG)) player.getAbilities().invulnerable = false;
     }
 }
