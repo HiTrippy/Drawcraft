@@ -22,6 +22,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 
 /** Plays a block and a mob challenge in a real client, in singleplayer and on a dedicated server. */
@@ -184,28 +185,29 @@ public class InGameTest implements FabricClientGameTest {
             player.gameMode.destroyBlock(player.blockPosition().offset(2, 0, 0));
         });
         await(context, "cobblestone locked", () -> ClientState.locked.contains("block/cobblestone"));
+        context.waitTicks(10);
+        context.setScreen(() -> null);
+        server.runCommand("execute at @p run summon minecraft:husk ~1 ~ ~ {PersistenceRequired:1b,NoAI:1b}");
+        context.waitTicks(10);
+        check(monster(server, (husk, player) -> husk.canAttack(player)), "control: a husk may attack the player");
+        monster(server, (husk, player) -> {
+            husk.setTarget(player);
+            return true;
+        });
         context.setScreen(EditorScreen::new);
         context.waitTicks(10);
+        check(monster(server, (husk, player) -> husk.getTarget() == null), "a chasing monster gives up");
+        check(monster(server, (husk, player) -> !husk.canAttack(player)), "monsters may not attack a drawing player");
         float health = health(server);
-        server.runCommand("execute at @p run summon minecraft:husk ~1 ~ ~ {PersistenceRequired:1b}");
-        context.waitTicks(100);
+        server.runCommand("damage @p 4 minecraft:mob_attack by @e[type=minecraft:husk,limit=1]");
+        context.waitTicks(20);
         check(health(server) == health, "a drawing player must not be hurt");
-        check(!hunted(server), "monsters must ignore a drawing player");
         context.setScreen(() -> null);
-        boolean noticed = false;
-        for (int i = 0; i < 20 && !noticed; i++) {
-            context.waitTicks(20);
-            LOG.info("after closing: {}", server.<String, RuntimeException>computeOnServer(minecraft -> {
-                ServerPlayer player = minecraft.getPlayerList().getPlayers().get(0);
-                return "invulnerable=" + player.getAbilities().invulnerable + " health=" + player.getHealth()
-                        + " difficulty=" + minecraft.overworld().getDifficulty() + " monsters="
-                        + player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(32),
-                                h -> h.getType().toString().contains("husk")).stream()
-                        .map(h -> h.distanceTo(player) + " target=" + (h.getTarget() != null)).toList();
-            }));
-            noticed = health(server) < health || hunted(server);
-        }
-        check(noticed, "monsters notice the player again after closing");
+        context.waitTicks(20);
+        check(monster(server, (husk, player) -> husk.canAttack(player)), "monsters may attack again after closing");
+        server.runCommand("damage @p 4 minecraft:mob_attack by @e[type=minecraft:husk,limit=1]");
+        context.waitTicks(5);
+        check(health(server) < health, "damage works again after closing");
         server.runCommand("kill @e[type=minecraft:husk]");
         server.runCommand("difficulty peaceful");
         LOG.info("ok: protected while drawing");
@@ -218,11 +220,11 @@ public class InGameTest implements FabricClientGameTest {
         return server.computeOnServer(minecraft -> minecraft.getPlayerList().getPlayers().get(0).getHealth());
     }
 
-    private static boolean hunted(TestServerContext server) {
+    private static boolean monster(TestServerContext server, BiPredicate<Mob, ServerPlayer> test) {
         return server.computeOnServer(minecraft -> {
             ServerPlayer player = minecraft.getPlayerList().getPlayers().get(0);
-            return !player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16),
-                    mob -> mob.getTarget() == player).isEmpty();
+            return test.test(player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16),
+                    mob -> mob.getType().toString().contains("husk")).get(0), player);
         });
     }
 
