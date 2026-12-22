@@ -19,6 +19,7 @@ sleep 5
 echo stop >&3 || true
 timeout 60 tail --pid=$SERVER -f /dev/null || kill $SERVER
 grep -E 'drawcraft|DrawCraft|Done \(|ERROR|Exception' server.log || true
+grep -qi "soundmimic" server.log
 grep -q 'DrawCraft ready' server.log
 grep -q 'Done (' server.log
 echo "SERVER TEST PASSED"

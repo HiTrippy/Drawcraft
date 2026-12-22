@@ -1,8 +1,9 @@
-Test pack for Minecraft **26.4** (Fabric Loader 0.20.1).
+Test pack for Minecraft **26.4** (Fabric Loader 0.20.1). Everything is included.
 
-**Game:** download `DrawCraft-test.mrpack`, open it in the Modrinth App, then add the **Sound Mimic** Fabric jar
-(`soundmimic-1.0.0-26.4-fabric.jar` from CurseForge) to that profile's mods.
+**Game:** download `DrawCraft-test.mrpack` and open it in the Modrinth App.
 
-**Server:** Fabric server for 26.4, unzip `server-mods.zip` into the server folder, then add the same Sound Mimic jar to `mods`.
+**Server:** Fabric server for 26.4 (Java 25), unzip `server-mods.zip` into the server folder and start it.
+Everyone who joins needs the same pack.
 
-Sound Mimic is not included and has not been tested with DrawCraft.
+Includes Fabric API, DrawCraft, and Sound Mimic 1.0.0 by felixxx_luar (MIT licence, unmodified).
+Mob challenges are off by default: `/drawcraft mobs on`.

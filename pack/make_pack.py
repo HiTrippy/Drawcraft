@@ -1,7 +1,7 @@
 """Builds the test modpack. Run by .github/workflows/pack.yml.
 
   make_pack.py resolve            pick Fabric API for MINECRAFT from Modrinth -> pack/fabric-api.json
-  make_pack.py build <mod.jar>    write dist/DrawCraft-test.mrpack and dist/server-mods.zip
+  make_pack.py build <drawcraft.jar> <soundmimic.jar>   write dist/DrawCraft-test.mrpack and dist/server-mods.zip
 """
 import hashlib, json, pathlib, sys, urllib.parse, urllib.request, zipfile
 
@@ -26,12 +26,13 @@ def resolve():
     print(newest["version_number"])
 
 
-def build(mod_jar):
+def build(mod_jar, sound_jar):
     api = json.loads(META.read_text())
     data = get(api["url"])
     if hashlib.sha512(data).hexdigest() != api["hashes"]["sha512"]:
         sys.exit("Fabric API download failed its checksum")
     jar = pathlib.Path(mod_jar)
+    sound = pathlib.Path(sound_jar)
     dist = pathlib.Path("dist")
     dist.mkdir(exist_ok=True)
     index = {
@@ -39,7 +40,7 @@ def build(mod_jar):
         "game": "minecraft",
         "versionId": "test-1",
         "name": "DrawCraft test",
-        "summary": "DrawCraft and Fabric API. Add the Sound Mimic Fabric jar after installing.",
+        "summary": "DrawCraft, Sound Mimic (by felixxx_luar, MIT) and Fabric API.",
         "files": [{
             "path": "mods/" + api["filename"],
             "hashes": api["hashes"],
@@ -52,10 +53,12 @@ def build(mod_jar):
     with zipfile.ZipFile(dist / "DrawCraft-test.mrpack", "w", zipfile.ZIP_DEFLATED) as pack:
         pack.writestr("modrinth.index.json", json.dumps(index, indent=2))
         pack.write(jar, "overrides/mods/" + jar.name)
+        pack.write(sound, "overrides/mods/" + sound.name)
     with zipfile.ZipFile(dist / "server-mods.zip", "w", zipfile.ZIP_DEFLATED) as server:
         server.writestr("mods/" + api["filename"], data)
         server.write(jar, "mods/" + jar.name)
+        server.write(sound, "mods/" + sound.name)
 
 
 if __name__ == "__main__":
-    resolve() if sys.argv[1] == "resolve" else build(sys.argv[2])
+    resolve() if sys.argv[1] == "resolve" else build(sys.argv[2], sys.argv[3])

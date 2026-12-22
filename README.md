@@ -93,7 +93,7 @@ Progress is saved in the world folder under `data/drawcraft/progress.dat`. Delet
 
 ## Alongside Sound Mimic
 
-Sound Mimic has no public source that could be found, so this is designed to stay out of its way but is
+
 **untested with it**: DrawCraft uses no mixins, touches no sounds, starts a challenge only *after* a block
 actually breaks or a mob actually dies (so Sound Mimic's lock comes first), and never opens over another screen.
 Sound Mimic is listed for 26.4; if it will not load on 26.4.1, play on 26.4.

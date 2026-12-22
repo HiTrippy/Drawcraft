@@ -29,6 +29,10 @@ public class InGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("soundmimic")) {
+            throw new AssertionError("Sound Mimic is not loaded, so this test would not prove the two work together");
+        }
+        LOG.info("Sound Mimic and DrawCraft are both loaded");
         LOG.info("--- singleplayer ---");
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();

@@ -16,6 +16,8 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    // Sound Mimic (MIT) is only loaded alongside DrawCraft in the dev client and tests, never packaged into our jar.
+    runtimeOnly files("pack/mods/soundmimic-1.0.0-26.4-fabric.jar")
 }
 
 processResources {
