@@ -142,8 +142,16 @@ public final class Game {
     /** The texture at the size the player draws it. */
     private Tex canvasReference(String textureId) {
         Tex t = assets.texture(textureId);
-        if (t == null || !textureId.startsWith("entity/")) return t;
-        return t.fitWithin(settings.mobCanvasMax);
+        if (t == null) return null;
+        if (textureId.startsWith("entity/")) return t.fitWithin(settings.mobCanvasMax);
+        // Show the colours as they look in the world, not the grey that is stored in the file.
+        Tints.Tint tint = Tints.of(textureId);
+        if (tint != null) return Tints.apply(t, tint.colour());
+        if (textureId.equals("block/grass_block_side")) {
+            Tex fringe = assets.texture(textureId + "_overlay");
+            if (fringe != null) return Tints.over(t, Tints.apply(fringe, Tints.GRASS));
+        }
+        return t;
     }
 
     private void open(UUID id, String texture) {

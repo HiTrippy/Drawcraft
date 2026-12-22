@@ -170,6 +170,11 @@ public class InGameTest implements FabricClientGameTest {
         for (String texture : context.computeOnClient(client -> java.util.List.copyOf(ClientState.locked))) {
             context.runOnClient(client -> ClientState.send(Wire.OPEN, out -> out.writeUTF(texture)));
             await(context, texture + " opened", () -> ClientState.challenges.containsKey(texture));
+            if (texture.equals("block/grass_block_top")) {
+                int first = context.computeOnClient(client -> ClientState.challenges.get(texture).reference().argb()[0]);
+                check((first >> 8 & 255) > (first >> 16 & 255) && (first >> 8 & 255) > (first & 255),
+                        "the grass original must be shown green, not grey");
+            }
             submit(context, texture, MAGENTA);
         }
         context.setScreen(() -> null);
@@ -208,6 +213,10 @@ public class InGameTest implements FabricClientGameTest {
         server.runCommand("damage @p 4 minecraft:mob_attack by @e[type=minecraft:husk,limit=1]");
         context.waitTicks(5);
         check(health(server) < health, "damage works again after closing");
+        context.setScreen(EditorScreen::new);
+        context.waitTicks(10);
+        check(monster(server, (husk, player) -> husk.canAttack(player)), "no protection straight after being hurt");
+        context.setScreen(() -> null);
         server.runCommand("kill @e[type=minecraft:husk]");
         server.runCommand("difficulty peaceful");
         LOG.info("ok: protected while drawing");

@@ -44,7 +44,7 @@ public final class Settings {
             mode=normal
             # The next five follow the mode when set to "auto".
             # validation: any (any drawing is accepted) | relaxed | strict (every pixel exactly right)
-            # auto = any, except hardcore which is strict
+            # auto = any, except hardcore which is relaxed: roughly the right colours in roughly the right places
             validation=auto
             # percentage of pixels needed in relaxed mode (1-100)
             accuracyThreshold=auto
@@ -92,9 +92,9 @@ public final class Settings {
         Settings s = new Settings();
         s.mode = choice(Mode.class, p.getProperty("mode"), Mode.NORMAL);
         boolean hard = s.mode == Mode.HARDCORE;
-        s.strict = hard;
-        s.tolerance = hard ? 0 : 10;
-        s.threshold = hard ? 100 : 70;
+        s.strict = false;
+        s.tolerance = hard ? 60 : 10;
+        s.threshold = hard ? 60 : 70;
         s.hints = !hard;
         s.undo = !hard;
         s.any = !hard;

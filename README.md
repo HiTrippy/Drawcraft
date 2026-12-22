@@ -52,6 +52,9 @@ If the build fails, copy the error lines into the chat where you got this and th
   Right-drag erases, scroll zooms, arrow keys move the zoomed view, Ctrl+Z / Ctrl+Y undo and redo.
 - Overlay layers (the grass fringe) are not drawn separately; your drawing of the side replaces them.
 - While the editor is open with something to draw, you cannot be hurt and mobs ignore you. The world keeps running.
+  Protection ends the moment you close it, and is not given if you were hurt in the last 5 seconds, are falling,
+  burning or in lava.
+- Grass, leaves and other tinted textures show their real colour in the editor. Draw what you see.
 - Only one player is asked to draw each texture. If they leave before finishing, the next player to find it gets it.
 - Press **Submit**. **Any drawing is accepted** (just not a blank canvas), and it replaces the texture for everyone.
   Want it harder? Set `validation=relaxed` or `strict` (see Configuration); then pink dots mark wrong pixels.
@@ -71,7 +74,7 @@ with `displayPolicy=latest`). Until you encounter it you see that drawing, or va
 | Mode | Passing | Undo / hints | Challenges |
 |---|---|---|---|
 | normal | 70% of pixels, small colour tolerance | yes | each player's own |
-| hardcore | every pixel exact, mobs at full size | no; needs exact colour values, so it is close to impossible by eye | each player's own |
+| hardcore | about 60% of pixels, colours only roughly right; mobs at full size | no undo or hints | each player's own |
 | party | as normal | yes | one encounter locks it for everyone; each draws their own |
 
 ## Configuration

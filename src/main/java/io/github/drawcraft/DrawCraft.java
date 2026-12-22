@@ -53,6 +53,7 @@ public final class DrawCraft implements ModInitializer {
         Payloads.register();
         BlockEvents.register();
         MobEvents.register();
+        DrawingProtection.register();
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("drawcraft")

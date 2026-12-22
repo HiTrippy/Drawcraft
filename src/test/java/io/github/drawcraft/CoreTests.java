@@ -47,6 +47,7 @@ public final class CoreTests {
         fixtures(root);
         validator();
         colour();
+        tints();
         overlays(root);
         png();
         assets(root);
@@ -137,7 +138,7 @@ public final class CoreTests {
         p.setProperty("mode", "hardcore");
         p.setProperty("undo", "true");
         Settings h = Settings.from(p);
-        check(h.strict && !h.any && !h.undo && !h.hints && h.mobCanvasMax == 128, "hardcore");
+        check(!h.strict && !h.any && h.tolerance == 60 && !h.undo && !h.hints && h.mobCanvasMax == 128, "hardcore");
     }
 
     static byte[] open(String t) { return Wire.message(Wire.OPEN, o -> o.writeUTF(t)); }
@@ -282,12 +283,21 @@ public final class CoreTests {
         host.online.add(ALICE);
         g.blockBroken(ALICE, "stone");
         g.receive(ALICE, open("block/stone"));
-        int[] off = a.texture("block/stone").copyPixels();
-        off[0] = RED;
-        g.receive(ALICE, submit("block/stone", new Tex(16, 16, off)));
-        check(progress.player(ALICE).locked.contains("block/stone"), "one wrong pixel fails");
-        g.receive(ALICE, submit("block/stone", a.texture("block/stone")));
-        check(progress.player(ALICE).locked.isEmpty(), "perfect passes");
+        g.receive(ALICE, submit("block/stone", Tex.blank(16, 16)));
+        check(progress.player(ALICE).locked.contains("block/stone"), "hardcore still needs a real drawing");
+        int[] rough = a.texture("block/stone").copyPixels();
+        for (int i = 0; i < rough.length; i++) rough[i] += 0x282828;
+        g.receive(ALICE, submit("block/stone", new Tex(16, 16, rough)));
+        check(progress.player(ALICE).locked.isEmpty(), "colours only need to be roughly right");
+    }
+
+    static void tints() {
+        var tint = io.github.drawcraft.core.Tints.of("block/grass_block_top");
+        Tex green = io.github.drawcraft.core.Tints.apply(new Tex(1, 1, new int[] {0x80FFFFFF}), tint.colour());
+        check(green.argb()[0] == 0x8091BD59, "grey becomes grass green, alpha kept");
+        check(io.github.drawcraft.core.Tints.of("block/stone") == null, "stone is not tinted");
+        Tex mixed = io.github.drawcraft.core.Tints.over(new Tex(2, 1, new int[] {RED, RED}), new Tex(2, 1, new int[] {GREY, 0}));
+        check(mixed.argb()[0] == GREY && mixed.argb()[1] == RED, "fringe over side");
     }
 
     // ---- synthetic asset tree (no Mojang files needed) ----
