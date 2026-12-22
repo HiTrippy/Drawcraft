@@ -84,7 +84,7 @@ Server: `config/drawcraft.properties` (created on first start; restart after edi
 | Key | Default | Meaning |
 |---|---|---|
 | mode | normal | normal, hardcore, party |
-| validation | auto | any (default), relaxed or strict (hardcore is strict) |
+| validation | auto | any (default), relaxed or strict (hardcore is relaxed) |
 | accuracyThreshold | auto (70) | percent needed when relaxed |
 | colorTolerance | auto (10) | allowed difference per colour channel when relaxed |
 | hints, undo | auto | forced off in hardcore |
