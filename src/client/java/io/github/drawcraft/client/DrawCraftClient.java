@@ -54,6 +54,8 @@ public final class DrawCraftClient implements ClientModInitializer {
                 busy = drawing;
                 ClientState.send(Wire.BUSY, out -> out.writeBoolean(drawing));
             }
+            // Once the editor has been seen, do not pop it up again for the same challenges.
+            if (client.gui.screen() instanceof EditorScreen) ClientState.newChallenge = false;
             while (openKey.consumeClick()) {
                 if (client.gui.screen() == null) client.gui.setScreen(new EditorScreen());
             }
