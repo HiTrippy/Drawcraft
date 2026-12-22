@@ -62,7 +62,9 @@ public final class ClientState {
     public static void receive(byte[] message) {
         try {
             DataInputStream in = Wire.reader(message);
-            switch (in.readByte()) {
+            byte type = in.readByte();
+            org.slf4j.LoggerFactory.getLogger("drawcraft").info("DrawCraft client got message type {}", type);
+            switch (type) {
                 case Wire.RESET -> reset();
                 case Wire.LOCK -> {
                     String t = in.readUTF();

@@ -71,6 +71,8 @@ public final class DrawCraft implements ModInitializer {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
+            LOG.info("DrawCraft join: {} game={} canSend={}", player.getName().getString(), game != null,
+                    ServerPlayNetworking.canSend(player, Payloads.ToClient.TYPE));
             if (game != null && ServerPlayNetworking.canSend(player, Payloads.ToClient.TYPE)) {
                 game.join(player.getUUID(), player.getName().getString());
             }
