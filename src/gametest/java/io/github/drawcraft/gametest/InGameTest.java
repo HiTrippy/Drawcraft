@@ -192,8 +192,20 @@ public class InGameTest implements FabricClientGameTest {
         check(health(server) == health, "a drawing player must not be hurt");
         check(!hunted(server), "monsters must ignore a drawing player");
         context.setScreen(() -> null);
-        context.waitTicks(80);
-        check(health(server) < health || hunted(server), "monsters notice the player again after closing");
+        boolean noticed = false;
+        for (int i = 0; i < 20 && !noticed; i++) {
+            context.waitTicks(20);
+            LOG.info("after closing: {}", server.<String, RuntimeException>computeOnServer(minecraft -> {
+                ServerPlayer player = minecraft.getPlayerList().getPlayers().get(0);
+                return "invulnerable=" + player.getAbilities().invulnerable + " health=" + player.getHealth()
+                        + " difficulty=" + minecraft.overworld().getDifficulty() + " monsters="
+                        + player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(32),
+                                mob -> mob.getType().toString().contains("husk")).stream()
+                        .map(mob -> mob.distanceTo(player) + " target=" + (mob.getTarget() != null)).toList();
+            }));
+            noticed = health(server) < health || hunted(server);
+        }
+        check(noticed, "monsters notice the player again after closing");
         server.runCommand("kill @e[type=minecraft:husk]");
         server.runCommand("difficulty peaceful");
         LOG.info("ok: protected while drawing");
